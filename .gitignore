@@ -1,0 +1,32 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Generated
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+coverage/
+.coverage
+.pytest_cache/
+*.log
+
+# Local Claude settings
+.claude/settings.local.json
+
+# Data (keep folders, ignore contents)
+data/raw/*
+data/processed/*
+!data/**/.gitkeep
+*.egg-info/
