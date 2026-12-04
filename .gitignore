@@ -39,3 +39,6 @@ data/processed/*
 
 # Notes from local Ollama runs (development only, never submitted)
 outputs-local/
+
+# Throwaway experiment runs (contain transcript text; never committed)
+experiments/
