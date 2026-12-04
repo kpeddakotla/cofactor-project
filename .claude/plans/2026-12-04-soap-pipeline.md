@@ -28,23 +28,34 @@ The example EMR notes are **internally inconsistent**. The simple note lists NKD
 ⚠ The PDF is marked "Confidential: Not for Publication", so the **GitHub repo must be private**. I'll copy the transcripts into `data/raw/` but not commit the PDFs.
 
 ## Section 1: pipeline design (one LLM role per stage, deterministic code everywhere else)
+**Grounding principle (ADR 0004): the LLM proposes, code decides.** Every LLM output is checked against the *original transcript*, never only against a previous LLM's output, so errors cannot stack up across stages.
 ```
 transcript.txt
- → [0] Normalize (code)    rejoin ASR fragments, strip [bracketed] actions into tags, number utterances U1..Un
- → [1] Segment (LLM, low effort)  encounter boundaries and type {clinical_visit, exam_only, screening,
-                           bad_news_consult, administrative}; code checks that segments are contiguous and cover every line
- → [2] Extract (LLM, structured output)  atomic facts {id, soap_section, category, text, speaker,
-                           evidence_utterance_ids, verbatim_quote, certainty}, plus suspected ASR corrections
-                           and documentation gaps
- → [3] Ground (code)       fuzzy-match each quote against the cited utterances (rapidfuzz); unsupported facts are dropped and logged
- → [4] Compose (LLM, structured output)  SOAP sections written ONLY from verified facts; each sentence
-                           cites fact ids; Assessment is limited to what the clinician stated or a hedged synthesis;
+ → [0] Normalize (code)    rejoin ASR fragments, turn [bracketed] actions into tags, number utterances U1..Un
+ → [1] Segment (LLM, low effort)  returns ONLY utterance indices + encounter type {clinical_visit, exam_only,
+                           screening, bad_news_consult, administrative}; no text, so it can't invent content.
+                           Code checks that segments are contiguous, don't overlap and cover every utterance
+ → [2] Extract (LLM, structured output)  atomic facts {id, soap_section, category, text, assertion, speaker,
+                           evidence_utterance_ids, verbatim_quote, sensitive, asr_suspect}, plus documentation gaps
+ → [3] Ground facts (code) (a) EXACT quote match in the cited utterances after normalizing case and punctuation;
+                           (b) fact-vs-quote check: every number, unit, dose, drug or allergen name and laterality word
+                               in the fact must appear in the quote;
+                           (c) negation cues in the quote must agree with the fact's assertion.
+                           Facts that fail are dropped and logged with a reason
+ → [4] Compose (LLM, structured output)  NARRATIVE S/O/A ONLY, from verified facts; every sentence cites fact ids;
                            an empty section says "Not documented in this encounter"
- → [5] Render (code)       Markdown note in the example's header/S/O/A/P layout, plus a "Clinician review" block
-                           (gaps, ASR flags, inconsistencies), plus a JSON sidecar holding the full provenance
+ → [5] Ground prose (code) sentence-vs-facts check: no new numbers, drugs, allergens or laterality, and no negation
+                           flips relative to the cited facts; unknown fact ids are rejected
+ → [6] Verify (LLM, narrow, different model = claude-sonnet-5-5)  for each sentence: sentence + its source quotes only →
+                           supported / unsupported / contradicted. Contradicted is removed; both kinds of failure
+                           go to Items to Verify
+ → [7] Render (code)       example-layout note. Safety-critical content (allergies + reactions, meds + doses, vitals,
+                           test values, Plan items) is rendered by CODE directly from verified fact fields and never
+                           paraphrased by an LLM. Also writes the Items to Verify list and the JSON sidecar with full provenance
 ```
-**Why this chain rather than a single prompt:** extract-then-compose puts a checkable intermediate between the transcript and the prose. Grounding becomes a deterministic test rather than a vibe check, and hallucinations can be traced to a single stage. The cost is about 3 calls per encounter, which is trivial for 11 encounters. Segmentation is required because of enc_1, and an LLM finds topic shifts that regex on "my name is…" would miss, while code still validates the boundaries. Rendering is done in code so the format is consistent, the output diffs cleanly, and there's no risk of the LLM rearranging sections.
-**What stays non-LLM:** normalization, the grounding check, segment validation, rendering, caching and metrics. All of it is cheap, deterministic and unit-testable.
+**Adversarial guard tests:** a FakeLLM injects an invented vital, a flipped negation, a swapped side, a changed dose, a family-history fact attributed to the patient, and a sentence citing a fact ID that doesn't exist. Each must be caught at the stage responsible.
+**Why this chain rather than a single prompt:** extract-then-compose puts a checkable intermediate between the transcript and the prose. Grounding becomes a deterministic test rather than a vibe check, and hallucinations can be traced to a single stage. The cost is about 4 calls per encounter (segment, extract, compose, verify), which is trivial for 11 encounters. Segmentation is required because of enc_1, and an LLM finds topic shifts that regex on "my name is…" would miss, while code still validates the boundaries. Rendering is done in code so the format is consistent, the output diffs cleanly, and there's no risk of the LLM rearranging sections.
+**What stays non-LLM:** normalization, both grounding checks (facts and prose), segment validation, rendering of safety-critical fields, caching and metrics. All of it is cheap, deterministic and unit-testable.
 **Other choices:**
 - Raw `anthropic` SDK with `messages.parse` and Pydantic schemas, not LangChain, DSPy or Instructor. Fewer dependencies, transparent behavior and schema-validated output.
 - Prompts live in versioned `prompts/*.md` files.
@@ -53,8 +64,8 @@ transcript.txt
 - At implementation time I'll check `messages.parse` and `output_config` usage against `python/claude-api/README.md` in the claude-api skill.
 
 **Light eval (`scripts/evaluate.py`, writing to `docs/eval_results.md` and `.claude/reports/`):**
-- Grounding rate: the share of extracted facts that verify.
-- Citation coverage: the share of note sentences that cite verified facts.
+- Grounding rate: the share of extracted facts that pass checks (a) to (c), with drop reasons broken down by stage.
+- Prose grounding: the share of note sentences that cite verified facts, and the unsupported/contradicted rate from the verify stage.
 - Section completeness and "not documented" counts.
 - An LLM judge scoring against a rubric adapted from **PDQI-9**, with every criticism required to cite evidence.
 - The self-preference bias of an LLM judge is called out as a limitation.
@@ -180,9 +191,9 @@ The real cost of ambient scribes is **clinician review time and errors that slip
 ## Execution order
 0. Write `docs/proposal.md` (draft in the appendix below) and link it near the top of the README as "Why this exists".
 1. Copy the transcripts and register the inputs.
-2. Schemas, normalize and grounding (with tests).
+2. Schemas, normalize, and grounding of facts and prose (with tests, including the adversarial guard tests).
 3. LLM wrapper and cache.
-4. Segment, then extract, then compose.
+4. Segment, extract, compose, then the independent verify stage.
 5. Review card, action items, safety and sensitive rules (code).
 6. Render and the CLI.
 7. Run all 9 transcripts and review the outputs by hand.

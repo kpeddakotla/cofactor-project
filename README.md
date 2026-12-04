@@ -21,6 +21,7 @@ TODO (diagram and stage descriptions; see ADR 0002)
 - [ADR 0001: Anthropic SDK with Pydantic schemas](docs/decisions/0001-llm-provider-and-sdk.md)
 - [ADR 0002: Extract → verify → compose chain](docs/decisions/0002-extract-verify-compose-chain.md)
 - [ADR 0003: Output format mirrors the example SOAP note](docs/decisions/0003-output-format.md)
+- [ADR 0004: Ground every LLM output against the transcript, at every stage](docs/decisions/0004-grounding-at-every-stage.md)
 
 ## What's better done without an LLM
 TODO
