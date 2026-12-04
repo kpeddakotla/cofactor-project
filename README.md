@@ -15,26 +15,32 @@ Open `.env` and set `ANTHROPIC_API_KEY=<your key>` (an empty value or `your-api-
 ```
 python -m scribe run data/raw/transcripts --out outputs/
 python -m scribe run data/raw/transcripts/encounter_3.txt     # a single file
+python -m scribe run data/raw/transcripts --no-validate       # skip the validation call
 ```
 Each encounter produces `<name>.md` (the note) and `<name>.json` (facts, quotes, rejections, metrics). Responses are cached in `.cache/`, so reruns are free; `--no-cache` forces fresh calls.
 
 ## Pipeline at a glance
-Two LLM calls per transcript file, with code before, between and after.
+Four LLM phases per transcript file (three with `--no-validate`), with code checking each one's output.
 
 | Step | Who | What | Code |
 |---|---|---|---|
-| 1. Normalize | code | speaker labels, rejoin fragments, number utterances | `normalize.py` |
-| 2. Draft | **LLM call 1** | split encounters, extract facts with verbatim quotes, write narrative citing facts | `stages.py` |
-| 3. Ground | code | facts checked against the transcript, then sentences against surviving facts | `grounding.py` |
-| 4. Verify | **LLM call 2** (second model) | each sentence vs its quotes: supported / unsupported / contradicted | `stages.py` |
-| 5. Review and render | code | verify list and the example-format note | `review.py`, `render.py` |
+| Normalize | code | number utterances, keep the original text unchanged | `normalize.py` |
+| **1. Prepare** | LLM | speaker role per line, encounter split and header fields, suspected mis-transcriptions (labels only, no rewriting) | `stages.py` |
+| Check labels | code | apply roles, validate the split, drop flags whose word is not in the line | `stages.py` |
+| **2. Extract** | LLM | facts with exact quotes, per encounter | `stages.py` |
+| Ground facts | code | quote, number, unit, side, drug, negation, relative checks | `grounding.py` |
+| **3. Write** | LLM | narrative S/O/A from verified facts only, citing them | `stages.py` |
+| Ground sentences | code | no sentence may add to its facts or restate safety-critical ones | `grounding.py` |
+| **4. Validate** (optional) | smaller LLM (Haiku) | each sentence vs its quotes | `stages.py` |
+| Review and render | code | verify list, safety-critical fields, example-format note | `review.py`, `render.py` |
 
 ## Design decisions
 - [ADR 0001: Anthropic SDK with Pydantic schemas](docs/decisions/0001-llm-provider-and-sdk.md)
 - [ADR 0002: Extract → verify → compose chain](docs/decisions/0002-extract-verify-compose-chain.md)
 - [ADR 0003: Output format mirrors the example SOAP note](docs/decisions/0003-output-format.md)
 - [ADR 0004: Ground every LLM output against the transcript, at every stage](docs/decisions/0004-grounding-at-every-stage.md)
-- [ADR 0005: Two LLM calls per file](docs/decisions/0005-two-llm-calls.md)
+- [ADR 0005: Two LLM calls per file](docs/decisions/0005-two-llm-calls.md) (superseded)
+- [ADR 0006: Prepare, extract, write, validate](docs/decisions/0006-four-phase-pipeline.md)
 
 ## What's better done without an LLM
 - **Normalization, split validation:** deterministic, and a bad split must never silently lose text.
@@ -43,7 +49,7 @@ Two LLM calls per transcript file, with code before, between and after.
 - **Review list, allergy-conflict check and layout:** rules that must behave the same every time.
 
 ## Prompt engineering
-Prompts are plain files in [prompts/](prompts/), one per LLM call. Each tells the model how code will check its output (exact quotes, no new numbers), asks for schema-validated structured output, and allows "nothing documented" as an answer. Effort is medium for drafting and low for verification.
+Prompts are plain files in [prompts/](prompts/), one per LLM call. Each tells the model how code will check its output (exact quotes, no new numbers), asks for schema-validated structured output, and allows "nothing documented" as an answer. Effort is low for preparing and validating, medium for extracting and writing.
 
 ## Data findings
 - 9 transcripts were provided (no `encounter_8`).

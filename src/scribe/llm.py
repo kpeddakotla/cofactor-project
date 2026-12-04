@@ -44,8 +44,14 @@ class AnthropicLLM:
             self.usage["cache_hits"] += 1
             return schema.model_validate_json(path.read_text(encoding="utf-8"))
 
+        # Server-side fallback reroutes safety-classifier refusals; Haiku does not support it.
+        fallback = (
+            {}
+            if "haiku" in model
+            else {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+        )
         started = time.perf_counter()
-        # Streaming avoids HTTP timeouts; fallbacks reroute safety-classifier refusals.
+        # Streaming avoids HTTP timeouts on large structured responses.
         with self.client.beta.messages.stream(
             model=model,
             max_tokens=64000,
@@ -53,8 +59,7 @@ class AnthropicLLM:
             messages=[{"role": "user", "content": user}],
             output_format=schema,
             output_config={"effort": effort},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
+            **fallback,
         ) as stream:
             response = stream.get_final_message()
 

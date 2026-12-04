@@ -1,10 +1,13 @@
-"""Per transcript: normalize (code) -> draft (LLM) -> ground (code) -> verify (LLM) -> render."""
+"""Per transcript file:
+normalize (code) -> prepare (LLM) -> extract (LLM) -> ground facts (code)
+-> write (LLM) -> ground sentences (code) -> validate (optional LLM) -> review and render (code).
+"""
 
 from pathlib import Path
 
 from scribe import stages
 from scribe.config import Settings
-from scribe.grounding import ground
+from scribe.grounding import ground_facts, ground_sentences
 from scribe.llm import LLM
 from scribe.normalize import normalize
 from scribe.render import build_header, render
@@ -18,41 +21,50 @@ def build_notes(llm: LLM, settings: Settings, source: str, raw: str) -> list[Not
         raise ValueError("empty transcript")
     before = dict(llm.usage)
 
-    result = stages.draft(llm, settings, utterances)
-    problems = stages.split_problems(result, utterances)
+    prep = stages.prepare(llm, settings, utterances)
+    labelled, flags, problems = stages.apply_preparation(prep, utterances)
+    encounters = prep.encounters
+    # Every later step sees only its own encounter's lines, so patients cannot mix.
+    scopes = [[u for u in labelled if e.start <= u.id <= e.end] for e in encounters]
 
-    # Each encounter is grounded only against its own lines, so patients cannot mix.
-    scopes = [
-        [u for u in utterances if e.segment.start <= u.id <= e.segment.end]
-        for e in result.encounters
+    extracted = stages.extract(llm, settings, scopes, encounters, flags)
+    grounded = [
+        ground_facts(facts, scope) for (facts, _), scope in zip(extracted, scopes, strict=True)
     ]
-    grounded = [ground(e, scope) for e, scope in zip(result.encounters, scopes, strict=True)]
-    checked = stages.verify(llm, settings, [(s, f) for f, s, _ in grounded])
-    # Usage covers the whole file, since both calls are shared by its encounters.
+    facts = [kept for kept, _ in grounded]
+
+    written = stages.write(llm, settings, encounters, facts)
+    prose = [ground_sentences(s, f) for s, f in zip(written, facts, strict=True)]
+    kept = [(sentences, f) for (sentences, _), f in zip(prose, facts, strict=True)]
+    checked = stages.validate(llm, settings, kept)
+    # Usage covers the whole file, since the calls are shared by its encounters.
     usage = {f"file_{k}": round(llm.usage[k] - before[k], 2) for k in before}
 
     notes = []
-    for encounter, scope, (facts, _, rejected), (sentences, removed, doubts) in zip(
-        result.encounters, scopes, grounded, checked, strict=True
-    ):
-        rejections = rejected + removed
+    for i, encounter in enumerate(encounters):
+        sentences, removed, doubts = checked[i]
+        rejections = grounded[i][1] + prose[i][1] + removed
+        scope_ids = {u.id for u in scopes[i]}
+        scope_flags = [f for f in flags if f.utterance_id in scope_ids]
+        items = problems + build_verify_items(
+            extracted[i][1], facts[i], rejections, doubts, encounter, scope_flags
+        )
+        if not settings.validate:
+            items.append("Independent validation was skipped for this note.")
         dropped = sum(r.stage == "facts" for r in rejections)
         notes.append(
             Note(
                 source=source,
-                segment=encounter.segment,
-                header=build_header(encounter, facts, scope),
-                utterances=scope,
-                facts=facts,
+                encounter=encounter,
+                header=build_header(encounter, facts[i], scopes[i]),
+                utterances=scopes[i],
+                facts=facts[i],
                 sentences=sentences,
                 rejections=rejections,
-                verify_items=problems
-                + build_verify_items(
-                    encounter.contradictions, facts, rejections, doubts, encounter.segment
-                ),
+                verify_items=items,
                 metrics=usage
                 | {
-                    "facts_kept": len(facts),
+                    "facts_kept": len(facts[i]),
                     "facts_dropped": dropped,
                     "sentences_removed": len(rejections) - dropped,
                 },

@@ -7,7 +7,7 @@ import pytest
 from scribe import cli
 from scribe.config import Settings
 from scribe.pipeline import process_file
-from scribe.schemas import Draft
+from scribe.schemas import Extraction, Preparation
 from tests.helpers.fake_llm import FakeLLM, visit_responses
 
 pytestmark = pytest.mark.integration
@@ -58,22 +58,51 @@ def test_review_list_surfaces_safety_issues(run):
     review = note.split("**Items to Verify Before Signing:**")[1]
     assert "ALLERGY CONFLICT: penicillin" in review
     assert 'heard "penicellin"' in review
+    assert "sofa" not in review  # the prepare flag that was not in its line was dropped
     assert "could not be verified (vital)" in review
 
 
-def test_exactly_two_llm_calls_per_file(run):
+def test_sentence_restating_an_allergy_is_removed(run):
+    _, _, sidecar = run
+    reasons = [r["reason"] for r in sidecar["rejections"] if r["stage"] == "prose"]
+    assert any("safety-critical" in r for r in reasons)
+    assert any("new side" in r for r in reasons)
+
+
+def test_four_llm_calls_per_file_in_phase_order(run):
     llm, _, sidecar = run
-    assert [name for name, _, _ in llm.calls] == ["Draft", "Verdicts"]
-    assert sidecar["metrics"]["file_calls"] == 2
+    assert [name for name, _, _ in llm.calls] == [
+        "Preparation",
+        "Extraction",
+        "Narrative",
+        "Verdicts",
+    ]
+    assert llm.calls[-1][2] == "checker"
+    assert sidecar["metrics"]["file_calls"] == 4
 
 
-def test_a_failing_draft_is_reported_not_raised(fixtures_dir, tmp_path):
-    llm = FakeLLM(visit_responses() | {Draft: RuntimeError("boom")})
+def test_skipping_validation_uses_three_calls_and_says_so(fixtures_dir, tmp_path):
+    llm = FakeLLM(visit_responses())
+    settings = Settings(api_key="", model="m", verify_model="v", cache_dir=None, validate=False)
+    assert process_file(llm, settings, fixtures_dir / "synthetic_visit.txt", tmp_path) == []
+    assert len(llm.calls) == 3
+    assert "validation was skipped" in (tmp_path / "synthetic_visit.md").read_text(encoding="utf-8")
+
+
+def test_extraction_sees_role_labels(run):
+    llm, _, _ = run
+    extraction_input = llm.calls[1][1]
+    assert "U2 [patient] Patient: I've had a cough" in extraction_input
+
+
+@pytest.mark.parametrize("failing", [Preparation, Extraction])
+def test_a_failing_phase_is_reported_not_raised(fixtures_dir, tmp_path, failing):
+    llm = FakeLLM(visit_responses() | {failing: RuntimeError("boom")})
     errors = process_file(llm, SETTINGS, fixtures_dir / "synthetic_visit.txt", tmp_path)
     assert errors == ["synthetic_visit.txt: boom"]
 
 
 def test_cli_without_key_exits_cleanly(fixtures_dir, monkeypatch, capsys):
-    monkeypatch.setattr(cli, "load_settings", lambda use_cache: SETTINGS)
+    monkeypatch.setattr(cli, "load_settings", lambda **_: SETTINGS)
     assert cli.main(["run", str(fixtures_dir)]) == 2
     assert "ANTHROPIC_API_KEY" in capsys.readouterr().err

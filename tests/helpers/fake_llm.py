@@ -1,7 +1,20 @@
 """Offline stand-in for the LLM plus builders for fake stage outputs."""
 
 from scribe.llm import new_usage
-from scribe.schemas import Draft, EncounterDraft, Fact, Segment, Sentence, Verdict, Verdicts
+from scribe.schemas import (
+    AsrFlag,
+    Encounter,
+    EncounterFacts,
+    EncounterNarrative,
+    Extraction,
+    Fact,
+    Narrative,
+    Preparation,
+    Sentence,
+    SpeakerLabel,
+    Verdict,
+    Verdicts,
+)
 
 
 class FakeLLM:
@@ -43,24 +56,41 @@ def sentence(text, fact_ids, section="S"):
     return Sentence(section=section, text=text, fact_ids=fact_ids)
 
 
-def encounter(start, end, facts=(), sentences=(), **header):
+def encounter(start, end, **header):
     values = {
+        "encounter_type": "clinical_visit",
+        "label": "visit",
         "patient_name": "",
         "patient_dob": "",
         "date_of_service": "",
         "location": "",
         "clinician": "",
-        "contradictions": [],
     }
-    segment = Segment(start=start, end=end, encounter_type="clinical_visit", label="visit")
-    return EncounterDraft(
-        segment=segment, facts=list(facts), sentences=list(sentences), **(values | header)
-    )
+    return Encounter(start=start, end=end, **(values | header))
 
 
 def visit_responses() -> dict:
-    """A faithful run over tests/fixtures/synthetic_visit.txt, plus an invented vital (F7)
-    and an unsupported sentence."""
+    """A faithful run over tests/fixtures/synthetic_visit.txt, plus deliberate errors:
+    an invented vital (F7), a sentence adding a side, and one citing a safety-critical fact."""
+    roles = ["clinician", "patient", "clinician", "patient", "clinician", "patient"]
+    roles += ["patient", "clinician", "clinician"]
+    preparation = Preparation(
+        speakers=[SpeakerLabel(id=i, role=r) for i, r in enumerate(roles, start=1)],
+        encounters=[
+            encounter(
+                1,
+                9,
+                label="cough",
+                patient_name="Sam Carter",
+                patient_dob="1/1/1990",  # never said, so it must not reach the header
+                clinician="Dr. Rivera",
+            )
+        ],
+        asr_flags=[
+            AsrFlag(utterance_id=6, heard="penicellin", suggested="penicillin"),
+            AsrFlag(utterance_id=2, heard="sofa", suggested="sulfa"),  # not in U2: dropped
+        ],
+    )
     facts = [
         fact("Cough for 3 days.", "I've had a cough for three days", [2]),
         fact("Denies fever.", "No fever", [4], assertion="absent", id="F2"),
@@ -103,22 +133,20 @@ def visit_responses() -> dict:
     ]
     sentences = [
         sentence("The patient reports a cough for three days.", ["F1"]),
-        sentence("He denies fever.", ["F2"]),
-        sentence("His grandmother had lung cancer.", ["F4"]),
+        sentence("The patient denies fever.", ["F2"]),
+        sentence("The patient's grandmother had lung cancer.", ["F4"]),
         sentence("This is probably a viral infection.", ["F5"], section="A"),
-        sentence("He also has right ear pain.", ["F1"]),
+        sentence("The patient also has right ear pain.", ["F1"]),
+        sentence("The patient is allergic to penicillin.", ["F3"]),
     ]
-    visit = encounter(
-        1,
-        9,
-        facts,
-        sentences,
-        patient_name="Sam Carter",
-        patient_dob="1/1/1990",  # never said, so it must not reach the header
-        clinician="Dr. Rivera",
-    )
     return {
-        Draft: Draft(encounters=[visit]),
+        Preparation: preparation,
+        Extraction: Extraction(
+            encounters=[EncounterFacts(encounter_index=0, facts=facts, contradictions=[])]
+        ),
+        Narrative: Narrative(
+            encounters=[EncounterNarrative(encounter_index=0, sentences=sentences)]
+        ),
         Verdicts: Verdicts(
             verdicts=[Verdict(index=i, verdict="supported", reason="ok") for i in range(4)]
         ),

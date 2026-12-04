@@ -21,6 +21,7 @@ Category = Literal[
     "other",
 ]
 Assertion = Literal["present", "absent", "possible", "historical", "family"]
+Role = Literal["patient", "clinician", "relative", "other", "unclear"]
 EncounterType = Literal[
     "clinical_visit", "exam_only", "screening", "bad_news_consult", "administrative"
 ]
@@ -31,18 +32,42 @@ CODE_RENDERED: set[str] = {"medication", "allergy", "vital", "test_result", "pla
 
 class Utterance(BaseModel):
     id: int
-    speaker: str = ""
-    text: str
+    speaker: str = ""  # label as written in the transcript, possibly wrong or missing
+    text: str  # never modified after normalization; all grounding checks run against it
+    role: Role = "unclear"  # assigned in the prepare phase
 
 
-# --- LLM call 1: split, extract and write in one response ---
-class Segment(BaseModel):
+# --- Phase 1, prepare: labels keyed to line ids; the text itself is never rewritten ---
+class SpeakerLabel(BaseModel):
+    id: int
+    role: Role
+
+
+class AsrFlag(BaseModel):
+    utterance_id: int
+    heard: str  # exactly as transcribed
+    suggested: str
+
+
+class Encounter(BaseModel):
     start: int
     end: int
     encounter_type: EncounterType
     label: str
+    patient_name: str
+    patient_dob: str
+    date_of_service: str
+    location: str
+    clinician: str
 
 
+class Preparation(BaseModel):
+    speakers: list[SpeakerLabel]
+    encounters: list[Encounter]
+    asr_flags: list[AsrFlag]
+
+
+# --- Phase 2, extract ---
 class Fact(BaseModel):
     id: str  # unique within the encounter; sentences cite it
     section: Section
@@ -58,29 +83,33 @@ class Fact(BaseModel):
     icd10: str  # only for impression facts, else ""
 
 
+class EncounterFacts(BaseModel):
+    encounter_index: int
+    facts: list[Fact]
+    contradictions: list[str]
+
+
+class Extraction(BaseModel):
+    encounters: list[EncounterFacts]
+
+
+# --- Phase 3, write: from verified facts only ---
 class Sentence(BaseModel):
     section: Literal["S", "O", "A"]
     text: str
     fact_ids: list[str]
 
 
-class EncounterDraft(BaseModel):
-    segment: Segment
-    patient_name: str
-    patient_dob: str
-    date_of_service: str
-    location: str
-    clinician: str
-    facts: list[Fact]
+class EncounterNarrative(BaseModel):
+    encounter_index: int
     sentences: list[Sentence]
-    contradictions: list[str]
 
 
-class Draft(BaseModel):
-    encounters: list[EncounterDraft]
+class Narrative(BaseModel):
+    encounters: list[EncounterNarrative]
 
 
-# --- LLM call 2: independent verification ---
+# --- Phase 4, validate (optional, smaller model) ---
 class Verdict(BaseModel):
     index: int
     verdict: Literal["supported", "unsupported", "contradicted"]
@@ -103,7 +132,7 @@ class Note(BaseModel):
     """Everything behind one rendered note; written out as the JSON sidecar."""
 
     source: str
-    segment: Segment
+    encounter: Encounter
     header: dict[str, str]
     utterances: list[Utterance]
     facts: list[Fact]

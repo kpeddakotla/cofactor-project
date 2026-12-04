@@ -1,7 +1,7 @@
 """Render a note in the layout of the example SOAP note (ADR 0003). Fixed template, no LLM."""
 
 from scribe.grounding import canon, numbers
-from scribe.schemas import EncounterDraft, Fact, Note, Utterance
+from scribe.schemas import Encounter, Fact, Note, Utterance
 
 NOT_STATED = "Not stated in transcript"
 EMPTY = {
@@ -20,7 +20,7 @@ HEADER_LABELS = (
 
 
 def build_header(
-    draft: EncounterDraft, facts: list[Fact], utterances: list[Utterance]
+    encounter: Encounter, facts: list[Fact], utterances: list[Utterance]
 ) -> dict[str, str]:
     transcript = " ".join(u.text for u in utterances)
 
@@ -28,7 +28,7 @@ def build_header(
         # Header values are only accepted if they appear verbatim in this encounter.
         return value if value and canon(value) in canon(transcript) else NOT_STATED
 
-    dob = draft.patient_dob
+    dob = encounter.patient_dob
     if not (dob and numbers(dob) and canon(dob) in canon(transcript)):
         dob = NOT_STATED
 
@@ -39,12 +39,12 @@ def build_header(
             prefix = "Possible: " if f.assertion == "possible" else ""
             diagnoses.append(f"{code}{prefix}{f.text}")
 
-    clinician = stated(draft.clinician)
-    location = f"{draft.location} (inferred, verify)" if draft.location else NOT_STATED
+    clinician = stated(encounter.clinician)
+    location = f"{encounter.location} (inferred, verify)" if encounter.location else NOT_STATED
     return {
-        "Patient Full Name": stated(draft.patient_name),
+        "Patient Full Name": stated(encounter.patient_name),
         "Patient Date of Birth": dob,
-        "Date of Service": stated(draft.date_of_service),
+        "Date of Service": stated(encounter.date_of_service),
         "Exact start time and end time": NOT_STATED,
         "Session Location": location,
         "Diagnosis": "; ".join(diagnoses) or "Not documented in this encounter",

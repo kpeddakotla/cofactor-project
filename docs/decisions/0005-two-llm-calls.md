@@ -1,6 +1,6 @@
 # ADR 0005: Two LLM calls per transcript file
 
-- **Status:** accepted
+- **Status:** superseded by [ADR 0006](0006-four-phase-pipeline.md)
 - **Date:** 2026-12-04
 - **Amends:** [ADR 0002](0002-extract-verify-compose-chain.md) and [ADR 0004](0004-grounding-at-every-stage.md)
 

@@ -21,6 +21,9 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("input", type=Path, help="a transcript file or a folder of .txt files")
     run.add_argument("--out", type=Path, default=Path("outputs"))
     run.add_argument("--no-cache", action="store_true", help="ignore cached LLM responses")
+    run.add_argument(
+        "--no-validate", action="store_true", help="skip the independent validation call"
+    )
     args = parser.parse_args(argv)
 
     if not args.input.exists():
@@ -33,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: no .txt files in {args.input}", file=sys.stderr)
         return 2
 
-    settings = load_settings(use_cache=not args.no_cache)
+    settings = load_settings(use_cache=not args.no_cache, validate=not args.no_validate)
     try:
         llm = AnthropicLLM(settings)
     except LLMError as error:

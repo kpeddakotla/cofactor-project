@@ -1,7 +1,7 @@
 """Build the "Items to Verify Before Signing" list (no LLM). Safety items come first."""
 
 from scribe.grounding import canon, words
-from scribe.schemas import CODE_RENDERED, Fact, Rejection, Segment
+from scribe.schemas import CODE_RENDERED, AsrFlag, Encounter, Fact, Rejection
 
 # Allergen -> terms in a plan that would conflict with it.
 CONFLICTS = {
@@ -32,7 +32,8 @@ def build_verify_items(
     facts: list[Fact],
     rejections: list[Rejection],
     doubts: list[str],
-    encounter: Segment,
+    encounter: Encounter,
+    flags: list[AsrFlag],
 ) -> list[str]:
     items = allergy_conflicts(facts)
 
@@ -45,6 +46,14 @@ def build_verify_items(
         f'Possible mis-transcription ({f.category}): heard "{f.asr_heard}", '
         f'likely "{f.asr_suggested}".'
         for f in suspects
+    ]
+    # Flags from the prepare phase that no fact picked up are still worth a look.
+    covered = {canon(f.asr_heard) for f in facts if f.asr_heard}
+    items += [
+        f'Possible mis-transcription: heard "{f.heard}", likely "{f.suggested}" '
+        f"(U{f.utterance_id})."
+        for f in flags
+        if canon(f.heard) not in covered
     ]
 
     # A rejected safety-critical fact must never disappear silently.

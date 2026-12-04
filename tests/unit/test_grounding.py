@@ -2,10 +2,10 @@
 
 import pytest
 
-from scribe.grounding import check_fact, check_sentence, ground, quote_found
+from scribe.grounding import check_fact, check_sentence, ground_facts, ground_sentences, quote_found
 from scribe.normalize import normalize
-from scribe.schemas import Draft
-from tests.helpers.fake_llm import encounter, fact, sentence, visit_responses
+from scribe.schemas import Extraction
+from tests.helpers.fake_llm import fact, sentence, visit_responses
 
 
 @pytest.fixture
@@ -33,26 +33,27 @@ def test_corrupted_facts_are_rejected(utterances, bad, reason):
 
 
 def test_faithful_facts_pass(utterances):
-    facts = visit_responses()[Draft].encounters[0].facts
+    facts = visit_responses()[Extraction].encounters[0].facts
     assert [check_fact(f, utterances) for f in facts[:6]] == [None] * 6
 
 
-def test_grounding_step_drops_sentences_whose_facts_were_rejected(utterances):
-    draft = encounter(
-        1,
-        9,
-        facts=[
+def test_sentences_citing_rejected_facts_are_dropped(utterances):
+    facts, rejected = ground_facts(
+        [
             fact("Temperature 101.", "No fever", [4]),
             fact("Cough.", "a cough", [2], id="F2"),
             fact("Cough.", "a cough", [2], id="F3"),
             fact("Fever.", "a cough", [2], id="F3"),
         ],
-        sentences=[sentence("Temperature was 101.", ["F1"]), sentence("Cough.", ["F2"])],
+        utterances,
     )
-    facts, sentences, rejections = ground(draft, utterances)
     assert [f.id for f in facts] == ["F2"]
-    assert [s.text for s in sentences] == ["Cough."]
-    assert sum(r.reason == "duplicate fact id" for r in rejections) == 2
+    assert sum(r.reason == "duplicate fact id" for r in rejected) == 2
+
+    kept, _ = ground_sentences(
+        [sentence("Temperature was 101.", ["F1"]), sentence("Cough.", ["F2"])], facts
+    )
+    assert [s.text for s in kept] == ["Cough."]
 
 
 def test_quote_may_span_utterances_but_must_match_whole_words(utterances):

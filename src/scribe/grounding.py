@@ -7,7 +7,7 @@ while a false acceptance could end up in a signed note.
 import re
 from collections import Counter
 
-from scribe.schemas import CODE_RENDERED, EncounterDraft, Fact, Rejection, Sentence, Utterance
+from scribe.schemas import CODE_RENDERED, Fact, Rejection, Sentence, Utterance
 
 _UNITS = """zero one two three four five six seven eight nine ten eleven twelve thirteen
 fourteen fifteen sixteen seventeen eighteen nineteen""".split()  # noqa: SIM905
@@ -119,27 +119,32 @@ def check_sentence(sentence: Sentence, facts: dict[str, Fact]) -> str | None:
     return None
 
 
-def ground(
-    draft: EncounterDraft, utterances: list[Utterance]
-) -> tuple[list[Fact], list[Sentence], list[Rejection]]:
-    """The grounding step: check every fact against the transcript, then every sentence
-    against the facts that survived."""
-    ids = Counter(f.id for f in draft.facts)
-    facts, rejections = [], []
-    for fact in draft.facts:
+def ground_facts(
+    facts: list[Fact], utterances: list[Utterance]
+) -> tuple[list[Fact], list[Rejection]]:
+    """Grounding step 1: every extracted fact against the transcript lines of its encounter."""
+    ids = Counter(f.id for f in facts)
+    kept, rejections = [], []
+    for fact in facts:
         reason = "duplicate fact id" if ids[fact.id] > 1 else check_fact(fact, utterances)
         if reason:
             rejections.append(
                 Rejection(item=fact.text, reason=reason, stage="facts", category=fact.category)
             )
         else:
-            facts.append(fact)
+            kept.append(fact)
+    return kept, rejections
 
+
+def ground_sentences(
+    sentences: list[Sentence], facts: list[Fact]
+) -> tuple[list[Sentence], list[Rejection]]:
+    """Grounding step 2: every written sentence against the facts that survived step 1."""
     by_id = {f.id: f for f in facts}
-    sentences = []
-    for sentence in draft.sentences:
+    kept, rejections = [], []
+    for sentence in sentences:
         if reason := check_sentence(sentence, by_id):
             rejections.append(Rejection(item=sentence.text, reason=reason, stage="prose"))
         else:
-            sentences.append(sentence)
-    return facts, sentences, rejections
+            kept.append(sentence)
+    return kept, rejections

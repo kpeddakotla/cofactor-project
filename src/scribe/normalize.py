@@ -50,7 +50,10 @@ def normalize(raw: str) -> list[Utterance]:
     return [Utterance(id=i, speaker=s, text=t) for i, (s, t) in enumerate(pieces, start=1)]
 
 
-def render_transcript(utterances: list[Utterance]) -> str:
-    return "\n".join(
-        f"U{u.id} {u.speaker}: {u.text}" if u.speaker else f"U{u.id} {u.text}" for u in utterances
-    )
+def render_transcript(utterances: list[Utterance], with_roles: bool = False) -> str:
+    lines = []
+    for u in utterances:
+        role = f"[{u.role}] " if with_roles else ""
+        label = f"{u.speaker}: " if u.speaker else ""
+        lines.append(f"U{u.id} {role}{label}{u.text}")
+    return "\n".join(lines)
