@@ -7,15 +7,28 @@
 ## Quickstart
 ```
 python -m venv .venv
-.venv\Scripts\activate        # Windows  (source .venv/bin/activate on macOS/Linux)
+.venv\Scriptsctivate        # Windows  (source .venv/bin/activate on macOS/Linux)
 pip install -e ".[dev]"
-copy .env.example .env        # then set ANTHROPIC_API_KEY
-python -m scribe run data/raw/transcripts --out outputs/
+copy .env.example .env        # cp on macOS/Linux
 ```
-The generated notes are committed in [outputs/](outputs/), so you can read them without an API key.
+Open `.env` and set `ANTHROPIC_API_KEY=<your key>` (an empty value or `your-api-key-here` counts as not set). Then:
+```
+python -m scribe run data/raw/transcripts --out outputs/
+python -m scribe run data/raw/transcripts/encounter_3.txt     # a single file
+```
+Each encounter produces `<name>.md` (the note) and `<name>.json` (facts, quotes, rejections, metrics). Responses are cached in `.cache/`, so reruns are free; `--no-cache` forces fresh calls.
 
 ## Pipeline at a glance
-TODO (diagram and stage descriptions; see ADR 0002)
+| Stage | Who | What | Code |
+|---|---|---|---|
+| Normalize | code | speaker labels, rejoin fragments, number utterances | `normalize.py` |
+| Segment | LLM | encounter boundaries (indices only), validated by code | `stages.py` |
+| Extract | LLM | atomic facts with verbatim quotes | `stages.py` |
+| Ground facts | code | quote, number, unit, side, drug, negation, relative checks | `grounding.py` |
+| Compose | LLM | narrative S/O/A, each sentence citing facts | `stages.py` |
+| Ground prose | code | no sentence may add to its cited facts | `grounding.py` |
+| Verify | second LLM | supported / unsupported / contradicted | `stages.py` |
+| Review and render | code | verify list and the example-format note | `review.py`, `render.py` |
 
 ## Design decisions
 - [ADR 0001: Anthropic SDK with Pydantic schemas](docs/decisions/0001-llm-provider-and-sdk.md)
@@ -24,23 +37,34 @@ TODO (diagram and stage descriptions; see ADR 0002)
 - [ADR 0004: Ground every LLM output against the transcript, at every stage](docs/decisions/0004-grounding-at-every-stage.md)
 
 ## What's better done without an LLM
-TODO
+- **Normalization, split validation:** deterministic, and a bad split must never silently lose text.
+- **Grounding checks:** an exact string and vocabulary check cannot itself hallucinate.
+- **Medications, allergies, vitals, test results and the Plan:** printed from verified facts, never rewritten by the writing model.
+- **Review list, allergy-conflict check and layout:** rules that must behave the same every time.
 
 ## Prompt engineering
-TODO (prompts live in [prompts/](prompts/))
+Prompts are plain files in [prompts/](prompts/), one per LLM stage. Each tells the model how code will check its output (exact quotes, no new numbers), asks for schema-validated structured output, and allows "nothing documented" as an answer. Effort is low for segmentation and verification, medium for extraction and writing.
 
 ## Data findings
-TODO (summary of the transcript quirks; see the plan)
+- 9 transcripts were provided (no `encounter_8`).
+- `encounter_1` holds three separate visits; `encounter_5` is a complaint, not a patient examination.
+- Several files have no speaker labels or punctuation; `encounter_3` labels the patient "Student" and ends before the exam.
+- Speech-to-text errors affect safety-critical words ("sofa" for sulfa, "penicellin").
 
 ## Evaluation
-TODO (see [docs/eval_results.md](docs/eval_results.md))
+Per-note metrics (tokens, time, facts dropped, sentences removed) are in each JSON file. The critical-fact recall and rubric evaluation is not built yet.
 
 ## Test / lint
 ```
-pytest                    # unit and integration tests, no network
-pytest -m live            # real API calls (needs a key)
+pytest                    # unit and integration tests, offline with a fake LLM
 ruff check . && ruff format --check .
 ```
+GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs the same on every push; no API key is needed.
 
 ## Limitations and future work
-TODO
+- Checks prove a quote exists and catch mechanical errors, not every subtle misreading. Notes are drafts for clinician review.
+- The checks are conservative and the drug list is small: expect some false rejections, and an unlisted drug in prose is caught only by the verifier. RxNorm lookup would replace the list.
+- Allergy conflict detection covers a few allergen families only.
+- ICD-10 codes are model suggestions and are not validated against a code set.
+- Speaker attribution in unlabelled transcripts is inferred by the model.
+- The pipeline has not yet been run against the live API, so prompts are untuned.

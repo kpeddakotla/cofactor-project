@@ -1,0 +1,9 @@
+Doctor: Hi, I'm Dr. Rivera. What brings you in today, Sam Carter?
+Patient: I've had a cough for three days.
+Doctor: Any fever?
+Patient: No fever.
+Doctor: Do you have any allergies?
+Patient: Yes, penicellin.
+Patient: My grandma had lung cancer.
+Doctor: Your left ear looks red. This is probably a viral infection.
+Doctor: We will start amoxicillin 500 mg twice a day.
