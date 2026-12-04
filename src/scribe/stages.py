@@ -142,8 +142,14 @@ def validate(
         by_id = {f.id: f for f in facts}
         for sentence in sentences:
             # Each item carries only its own source quotes, never the rest of the note.
-            quotes = " / ".join(f'"{by_id[i].quote}"' for i in sentence.fact_ids)
-            items.append(f"Item {len(items)}\nSentence: {sentence.text}\nSource quotes: {quotes}")
+            cited = [by_id[i] for i in sentence.fact_ids]
+            quotes = " / ".join(f'"{f.quote}"' for f in cited)
+            item = f"Item {len(items)}\nSentence: {sentence.text}\nSource quotes: {quotes}"
+            # Same ASR corrections the writer saw, so a correct fix is not judged unsupported.
+            asr = [
+                f'heard "{f.asr_heard}", likely "{f.asr_suggested}"' for f in cited if f.asr_heard
+            ]
+            items.append(f"{item}\nLikely mis-transcriptions: {'; '.join(asr)}" if asr else item)
 
     verdicts = {}
     if items:

@@ -3,7 +3,8 @@ list of verified facts per numbered encounter, each shown as:
 id [section/category/assertion/speaker] fact | "supporting quote"
 
 Write like a clinician: concise third-person prose, using the patient's own words in quotation
-marks where they add meaning. Return sentences under each encounter_index.
+marks where they add meaning. Return sentences under each encounter_index. Fact ids restart in every encounter; a sentence may only
+cite facts from its own encounter.
 
 Rules (software checks each sentence and removes any that break them):
 - Every sentence lists the ids of the facts it relies on, and says nothing those facts do not.

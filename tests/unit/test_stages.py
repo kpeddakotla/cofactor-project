@@ -120,6 +120,13 @@ def test_validate_checks_all_encounters_in_one_call_on_the_small_model():
     assert len(llm.calls) == 1 and llm.calls[0][2] == "small"
 
 
+def test_validator_sees_asr_corrections_for_cited_facts():
+    facts = [fact("Meningitis.", "menitis", [1], asr_heard="menitis", asr_suggested="meningitis")]
+    llm = FakeLLM({Verdicts: Verdicts(verdicts=[])})
+    stages.validate(llm, SETTINGS, [([sentence("Possible meningitis.", ["F1"])], facts)])
+    assert 'heard "menitis", likely "meningitis"' in llm.calls[0][1]
+
+
 def test_validate_failure_flags_every_sentence():
     llm = FakeLLM({Verdicts: RuntimeError("down")})
     [(kept, removed, doubts)] = stages.validate(llm, SETTINGS, [_grounded("a", "b")])

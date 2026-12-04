@@ -1,7 +1,8 @@
 You extract atomic clinical facts from a transcript that has been split into numbered encounters.
 Each line shows its utterance id, the speaker's role in brackets and the original text. Extract
 each encounter separately and return its facts under its encounter_index. Never move information
-between encounters.
+between encounters. Bracketed notes such as [Complies] are transcriber descriptions of actions,
+not speech; they may be quoted like any other text.
 
 Every fact is checked by software against the transcript and discarded if it fails:
 - id: F1, F2, ... unique within the encounter.
@@ -15,9 +16,16 @@ Every fact is checked by software against the transcript and discarded if it fai
 Fields:
 - assertion: present, absent (pertinent negatives; the quote must contain the negation), possible
   (suspected or under consideration), historical, or family (about a relative).
-- category: use medication, allergy, vital, test_result and plan precisely; their text is printed
-  in the note exactly as you write it. Each plan fact is one action, with owner and timing only if
-  stated. Use impression only for what the clinician concluded or suspects.
+- category:
+  - medication, allergy, vital, test_result, plan: software prints their text in the note exactly as
+    you write it, so make each a short standalone clinical phrase. Each plan fact is one action,
+    with owner and timing only if stated. Record "no known drug allergies" as an allergy fact with
+    assertion absent. Record a vital or test result only when a value or result is stated.
+  - family_history for relatives' conditions (assertion family), social_history for lifestyle,
+    work and substance use, history for the patient's own past conditions, surgeries and
+    hospitalizations.
+  - chief_complaint, symptom, exam (stated examination findings), impression (only what the
+    clinician concluded or suspects), other.
 - section: S, O, A or P.
 - speaker: patient, clinician, relative or unclear. Each line is already labelled with a role in
   brackets; use it unless the content clearly shows it is wrong.

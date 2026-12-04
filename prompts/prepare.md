@@ -1,4 +1,4 @@
-You prepare an ambient-scribe transcript for clinical note extraction. Each line starts with a
+You prepare an ambient-scribe transcript for clinical note extraction. Each line starts with an
 utterance id (U1, U2, ...). The transcript may lack speaker labels or punctuation, may label
 speakers wrongly, and contains speech-to-text errors.
 
@@ -8,7 +8,7 @@ text and checks them.
 1. speakers: for every utterance id, the role of whoever is speaking: patient, clinician (doctor,
    student, examiner, nurse), relative, other, or unclear. Infer it from the content; existing labels
    can be wrong (a patient may be labelled "Student"). If one line holds several speakers, choose
-   the main one.
+   the main one. Bracketed notes such as [Complies] describe the person they refer to.
 
 2. encounters: a file may contain one encounter or several unrelated ones recorded back to back. A
    new encounter usually starts when a different patient is greeted or a new introduction and chief
