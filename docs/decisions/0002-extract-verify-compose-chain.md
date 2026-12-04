@@ -1,6 +1,6 @@
 # ADR 0002: Extract → verify → compose chain instead of a single prompt
 
-- **Status:** accepted
+- **Status:** accepted; call structure amended by [ADR 0006](0006-four-phase-pipeline.md) (prepare, extract, write, validate)
 - **Date:** 2026-12-04
 
 ## Context

@@ -10,14 +10,14 @@ The source PDF is not committed, because it is marked "Confidential: Not for Pub
 - **Cite sources throughout.** Links are enough.
 
 ## Section 1: Idealized SOAP note (implement)
-- [ ] A pipeline that takes a transcript and outputs a SOAP note, using one LLM or a chain of LLMs
-- [ ] Extract and organize the relevant information into the four sections: Subjective, Objective, Assessment and Plan
-- [ ] Format the notes like `example_notes/Medical Visit SOAP Note.pdf`
-- [ ] Document the code and design decisions "as if convincing a skeptical engineer", with comments, docstrings and a README
-- [ ] Describe the prompt engineering, the chain design and the post-processing
-- [ ] Say which parts are better done without an LLM, and justify each
-- [ ] Discuss limitations and future improvements briefly
-- [ ] Make it reproducible and easy to run for someone with basic Python and LLM experience
+- [x] A pipeline that takes a transcript and outputs a SOAP note, using one LLM or a chain of LLMs
+- [x] Extract and organize the relevant information into the four sections: Subjective, Objective, Assessment and Plan
+- [x] Format the notes like `example_notes/Medical Visit SOAP Note.pdf`
+- [x] Document the code and design decisions "as if convincing a skeptical engineer", with comments, docstrings and a README
+- [x] Describe the prompt engineering, the chain design and the post-processing
+- [x] Say which parts are better done without an LLM, and justify each
+- [x] Discuss limitations and future improvements briefly
+- [ ] Make it reproducible and easy to run for someone with basic Python and LLM experience (instructions done; pending the first live run and committed outputs)
 
 ## Section 2: Basic EMR (design a RAG system; no implementation)
 The target is `example_notes/Simple EMR Note.pdf`. A suggested reference is Gao et al. 2023, a survey of RAG.

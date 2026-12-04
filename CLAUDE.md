@@ -20,7 +20,8 @@ Why: docs/proposal.md. Plan: .claude/plans/2026-12-04-soap-pipeline.md. Requirem
 - Install: `pip install -e ".[dev]"`
 - Test: `pytest` (markers: integration, e2e); lint: `ruff check . && ruff format --check .`
 - Run: `python -m scribe run data/raw/transcripts --out outputs/` (needs `ANTHROPIC_API_KEY` in `.env`)
-- Live API tests: `pytest -m live` (skipped by default)
+- Live API test: `pytest -m live` (tests/e2e/test_live.py; skipped by default and without a key)
+- Skip validation: `--no-validate`; models via `SCRIBE_MODEL` / `SCRIBE_VERIFY_MODEL` in `.env`
 
 ## Project rules
 - Output notes must match the layout of the example SOAP note (ADR 0003). Extras go inside that structure.

@@ -4,20 +4,43 @@
 > **Requirements checklist:** [docs/assignment/README.md](docs/assignment/README.md)
 > **Sections 2–3 (RAG and agentic design):** [docs/design/sections_2_3.md](docs/design/sections_2_3.md)
 
-## Quickstart
+## Run it yourself
+**1. Set up** (once; Python 3.10+):
 ```
 python -m venv .venv
-.venv\Scriptsctivate        # Windows  (source .venv/bin/activate on macOS/Linux)
+.venv\Scripts\activate          # Windows; macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
-copy .env.example .env        # cp on macOS/Linux
+copy .env.example .env          # macOS/Linux: cp .env.example .env
 ```
-Open `.env` and set `ANTHROPIC_API_KEY=<your key>` (an empty value or `your-api-key-here` counts as not set). Then:
+**2. Add your key.** Open `.env` and replace `your-api-key-here` with your Anthropic API key. Until you do, the pipeline exits with a clear "ANTHROPIC_API_KEY is not set" message and no calls are made.
+
+**3. Check everything works offline** (no key needed, no cost):
 ```
-python -m scribe run data/raw/transcripts --out outputs/
-python -m scribe run data/raw/transcripts/encounter_3.txt     # a single file
-python -m scribe run data/raw/transcripts --no-validate       # skip the validation call
+pytest
 ```
-Each encounter produces `<name>.md` (the note) and `<name>.json` (facts, quotes, rejections, metrics). Responses are cached in `.cache/`, so reruns are free; `--no-cache` forces fresh calls.
+
+**4. Run one transcript first**, then read the result:
+```
+python -m scribe run data/raw/transcripts/encounter_3.txt
+```
+This writes `outputs/encounter_3.md` (the note) and `outputs/encounter_3.json` (every fact, quote, rejection and metric behind it). The console ends with the call count, tokens and time.
+
+**5. Run everything:**
+```
+python -m scribe run data/raw/transcripts
+```
+`encounter_1` contains three visits, so it produces `encounter_1_part1.md` to `_part3.md`.
+
+**Options:**
+| Flag | Effect |
+|---|---|
+| `--out <dir>` | where notes are written (default `outputs/`) |
+| `--no-validate` | skip phase 4; 3 calls per file instead of 4, and each note says validation was skipped |
+| `--no-cache` | ignore cached responses and call the API again (use after editing a prompt only if you want fresh output for unchanged input; edited prompts already miss the cache) |
+
+Responses are cached in `.cache/llm/`, so rerunning the same input costs nothing and gives the same notes. Models can be changed in `.env` with `SCRIBE_MODEL` (default `claude-opus-5-5`) and `SCRIBE_VERIFY_MODEL` (default `claude-haiku-5-5`). The installed `scribe` command is the same as `python -m scribe`.
+
+**What to look at in a note:** the header, narrative S/O/A, code-printed medications, allergies, vitals and Plan, and the numbered "Items to Verify Before Signing". The JSON's `rejections` list explains anything that was left out.
 
 ## Pipeline at a glance
 Four LLM phases per transcript file (three with `--no-validate`), with code checking each one's output.
@@ -36,20 +59,25 @@ Four LLM phases per transcript file (three with `--no-validate`), with code chec
 
 ## Design decisions
 - [ADR 0001: Anthropic SDK with Pydantic schemas](docs/decisions/0001-llm-provider-and-sdk.md)
-- [ADR 0002: Extract → verify → compose chain](docs/decisions/0002-extract-verify-compose-chain.md)
+- [ADR 0002: Extract → verify → compose chain](docs/decisions/0002-extract-verify-compose-chain.md) (call structure amended by 0006)
 - [ADR 0003: Output format mirrors the example SOAP note](docs/decisions/0003-output-format.md)
 - [ADR 0004: Ground every LLM output against the transcript, at every stage](docs/decisions/0004-grounding-at-every-stage.md)
 - [ADR 0005: Two LLM calls per file](docs/decisions/0005-two-llm-calls.md) (superseded)
 - [ADR 0006: Prepare, extract, write, validate](docs/decisions/0006-four-phase-pipeline.md)
 
 ## What's better done without an LLM
-- **Normalization, split validation:** deterministic, and a bad split must never silently lose text.
+- **Normalization and checking the prepare labels:** deterministic, and a bad split must never silently lose text.
 - **Grounding checks:** an exact string and vocabulary check cannot itself hallucinate.
 - **Medications, allergies, vitals, test results and the Plan:** printed from verified facts, never rewritten by the writing model.
 - **Review list, allergy-conflict check and layout:** rules that must behave the same every time.
 
 ## Prompt engineering
-Prompts are plain files in [prompts/](prompts/), one per LLM call. Each tells the model how code will check its output (exact quotes, no new numbers), asks for schema-validated structured output, and allows "nothing documented" as an answer. Effort is low for preparing and validating, medium for extracting and writing.
+Prompts are plain files in [prompts/](prompts/), one per LLM phase: [prepare](prompts/prepare.md), [extract](prompts/extract.md), [write](prompts/write.md) and [validate](prompts/validate.md). Each one:
+- tells the model exactly how code will check its output (exact quotes, no new numbers, sides or drugs);
+- asks for schema-validated structured output, so there is no free-text parsing;
+- allows "nothing documented" as an answer instead of rewarding filled-in sections.
+
+The prepare prompt returns labels only and never rewritten text. The write prompt refers to "the patient" unless the transcript itself gives a title, so gender is never guessed from a name. Effort is low for preparing and validating, medium for extracting and writing.
 
 ## Data findings
 - 9 transcripts were provided (no `encounter_8`).
@@ -60,17 +88,26 @@ Prompts are plain files in [prompts/](prompts/), one per LLM call. Each tells th
 ## Evaluation
 Per-note metrics (tokens, time, facts dropped, sentences removed) are in each JSON file. The critical-fact recall and rubric evaluation is not built yet.
 
-## Test / lint
+## Tests
 ```
-pytest                    # unit and integration tests, offline with a fake LLM
+pytest                         # all offline tests (fake LLM, synthetic data); this is what CI runs
+pytest tests/unit              # one layer only
+pytest -k grounding            # by name
+pytest --cov                   # with coverage
+pytest -m live                 # one real end-to-end call set (needs the key; a few cents)
 ruff check . && ruff format --check .
 ```
-GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs the same on every push; no API key is needed.
+- **Unit tests** cover normalization, every grounding rule with deliberately corrupted inputs (invented vital, flipped negation, wrong side, changed dose, relative's history put on the patient), each phase's input and output handling, and the API wrapper (cache, refusals, missing key) with the SDK mocked.
+- **Integration tests** run the whole pipeline on [a synthetic transcript](tests/fixtures/synthetic_visit.txt) with [a fake LLM](tests/helpers/fake_llm.py) that returns planted errors, and check that each one is caught, that the note keeps the example layout, and that the writer never sees the transcript or safety-critical facts.
+- **The live test** is skipped unless you ask for it with `-m live`.
+
+GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs lint and the offline tests on every push; no key is needed.
 
 ## Limitations and future work
 - Checks prove a quote exists and catch mechanical errors, not every subtle misreading. Notes are drafts for clinician review.
-- The checks are conservative and the drug list is small: expect some false rejections, and an unlisted drug in prose is caught only by the verifier. RxNorm lookup would replace the list.
+- The checks are conservative and the drug list is small: expect some false rejections, and an unlisted drug in prose is caught only by the validator, and not at all with `--no-validate`. RxNorm lookup would replace the list.
 - Allergy conflict detection covers a few allergen families only.
 - ICD-10 codes are model suggestions and are not validated against a code set.
 - Speaker attribution in unlabelled transcripts is inferred by the model.
+- The validator runs on Haiku for cost; it is a weaker reader than the main model.
 - The pipeline has not yet been run against the live API, so prompts are untuned.

@@ -23,5 +23,5 @@ We also want to surface review flags, action items and sensitive-content tags, w
 - **Good:**
   - Clinicians see a familiar note.
   - The format is guaranteed by a code template, not by the LLM.
-  - A golden-file test guards the layout.
+  - An integration test checks the order of every heading against the example's layout.
 - **Cost:** a fixed template is less flexible for non-clinical encounters such as `encounter_5`. For those, the content adapts and the skeleton stays the same.
