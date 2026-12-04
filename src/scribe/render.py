@@ -1,6 +1,6 @@
 """Render a note in the layout of the example SOAP note (ADR 0003). Fixed template, no LLM."""
 
-from scribe.grounding import canon, numbers
+from scribe.grounding import canon, numbers, words
 from scribe.schemas import Encounter, Fact, Note, Utterance
 
 NOT_STATED = "Not stated in transcript"
@@ -19,6 +19,11 @@ HEADER_LABELS = (
 )
 
 
+def _without_s(text: str) -> str:
+    """canon() ignoring a trailing 's, so "Dr. Lee's here" still states "Dr. Lee"."""
+    return f" {' '.join(w.removesuffix(chr(39) + 's') for w in words(text))} "
+
+
 def build_header(
     encounter: Encounter, facts: list[Fact], utterances: list[Utterance]
 ) -> dict[str, str]:
@@ -26,7 +31,7 @@ def build_header(
 
     def stated(value: str) -> str:
         # Header values are only accepted if they appear verbatim in this encounter.
-        return value if value and canon(value) in canon(transcript) else NOT_STATED
+        return value if value and _without_s(value) in _without_s(transcript) else NOT_STATED
 
     dob = encounter.patient_dob
     if not (dob and numbers(dob) and canon(dob) in canon(transcript)):

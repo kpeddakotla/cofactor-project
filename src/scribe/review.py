@@ -3,6 +3,9 @@
 from scribe.grounding import canon
 from scribe.schemas import CODE_RENDERED, AsrFlag, Encounter, Fact, Rejection
 
+# Rejected facts in these categories are named in the review list, never just counted.
+ALWAYS_NAMED = CODE_RENDERED | {"impression"}
+
 
 def build_verify_items(
     contradictions: list[str],
@@ -34,9 +37,9 @@ def build_verify_items(
         if canon(f.heard) not in covered
     ]
 
-    # A rejected safety-critical fact must never disappear silently.
+    # A rejected diagnosis or safety-critical fact must never disappear silently.
     for r in rejections:
-        if r.stage in ("facts", "verify") and r.category in CODE_RENDERED:
+        if r.stage in ("facts", "verify") and r.category in ALWAYS_NAMED:
             items.append(
                 f'Left out, could not be verified ({r.category}): "{r.item}" ({r.reason}).'
             )
@@ -62,7 +65,9 @@ def build_verify_items(
             + "; ".join(sensitive)
         )
 
-    other_dropped = sum(bool(r.category) and r.category not in CODE_RENDERED for r in rejections)
+    other_dropped = sum(bool(r.category) and r.category not in ALWAYS_NAMED for r in rejections)
     if other_dropped:
-        items.append(f"{other_dropped} other extracted statement(s) failed grounding (see JSON).")
+        items.append(
+            f"{other_dropped} other extracted statement(s) could not be verified (see JSON)."
+        )
     return items
