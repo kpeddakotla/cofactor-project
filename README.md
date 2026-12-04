@@ -61,10 +61,10 @@ Four LLM phases per transcript file (three with `--no-validate`), with code chec
 | **1. Prepare** | LLM | speaker role per line, encounter split and header fields, suspected mis-transcriptions (labels only, no rewriting) | `stages.py` |
 | Check labels | code | apply roles, validate the split, drop flags whose word is not in the line | `stages.py` |
 | **2. Extract** | LLM | facts with exact quotes, per encounter | `stages.py` |
-| Ground facts | code | quote, number, unit, side, drug, negation, relative checks | `grounding.py` |
+| Ground facts | code | exact quote in its own lines, numbers match | `grounding.py` |
 | **3. Write** | LLM | narrative S/O/A from verified facts only, citing them | `stages.py` |
-| Ground sentences | code | no sentence may add to its facts or restate safety-critical ones | `grounding.py` |
-| **4. Validate** (optional) | smaller LLM (Haiku) | each sentence vs its quotes | `stages.py` |
+| Ground sentences | code | cites real facts, no new numbers, never restates safety-critical facts | `grounding.py` |
+| **4. Validate** (optional) | smaller LLM (Haiku) | meaning of every fact and sentence vs its quotes: negation, who it is about, side, drug, dose | `stages.py` |
 | Review and render | code | verify list, safety-critical fields, example-format note | `review.py`, `render.py` |
 
 ## Design decisions
@@ -74,12 +74,13 @@ Four LLM phases per transcript file (three with `--no-validate`), with code chec
 - [ADR 0004: Ground every LLM output against the transcript, at every stage](docs/decisions/0004-grounding-at-every-stage.md)
 - [ADR 0005: Two LLM calls per file](docs/decisions/0005-two-llm-calls.md) (superseded)
 - [ADR 0006: Prepare, extract, write, validate](docs/decisions/0006-four-phase-pipeline.md)
+- [ADR 0007: Generic grounding: structural checks in code, meaning checks by the validator](docs/decisions/0007-generic-grounding.md)
 
 ## What's better done without an LLM
 - **Normalization and checking the prepare labels:** deterministic, and a bad split must never silently lose text.
-- **Grounding checks:** an exact string and vocabulary check cannot itself hallucinate.
+- **Structural grounding:** exact quote matching, number matching and citation checks cannot hallucinate and need no vocabulary, so they work on any transcript. Meaning is left to the validator ([ADR 0007](docs/decisions/0007-generic-grounding.md)).
 - **Medications, allergies, vitals, test results and the Plan:** printed from verified facts, never rewritten by the writing model.
-- **Review list, allergy-conflict check and layout:** rules that must behave the same every time.
+- **Review list and layout:** rules that must behave the same every time.
 
 ## Prompt engineering
 Prompts are plain files in [prompts/](prompts/), one per LLM phase: [prepare](prompts/prepare.md), [extract](prompts/extract.md), [write](prompts/write.md) and [validate](prompts/validate.md). Each one:
@@ -107,7 +108,7 @@ pytest --cov                   # with coverage
 pytest -m live                 # one real end-to-end call set (needs the key; a few cents)
 ruff check . && ruff format --check .
 ```
-- **Unit tests** cover normalization, every grounding rule with deliberately corrupted inputs (invented vital, flipped negation, wrong side, changed dose, relative's history put on the patient), each phase's input and output handling, and the API wrapper (cache, refusals, missing key) with the SDK mocked.
+- **Unit tests** cover normalization, every code grounding rule with corrupted inputs (invented or changed numbers, fake quotes, wrong lines), the validator removing planted meaning errors (flipped negation, wrong side, wrong drug, relative's history put on the patient) and every sentence that cites them, each phase's input and output handling, and the API wrapper (cache, refusals, missing key) with the SDK mocked.
 - **Integration tests** run the whole pipeline on [a synthetic transcript](tests/fixtures/synthetic_visit.txt) with [a fake LLM](tests/helpers/fake_llm.py) that returns planted errors, and check that each one is caught, that the note keeps the example layout, and that the writer never sees the transcript or safety-critical facts.
 - **The live test** is skipped unless you ask for it with `-m live`.
 
@@ -115,8 +116,8 @@ GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs lint and the offline te
 
 ## Limitations and future work
 - Checks prove a quote exists and catch mechanical errors, not every subtle misreading. Notes are drafts for clinician review.
-- The checks are conservative and the drug list is small: expect some false rejections, and an unlisted drug in prose is caught only by the validator, and not at all with `--no-validate`. RxNorm lookup would replace the list.
-- Allergy conflict detection covers a few allergen families only.
+- Meaning errors (negation, attribution, side, drug) are caught only by the validator, a smaller model; with `--no-validate` only quote, number and structure checks run.
+- Allergy-versus-treatment conflicts depend on the extract phase noticing them; a terminology service such as RxNorm would make drug-class checks deterministic.
 - ICD-10 codes are model suggestions and are not validated against a code set.
 - Speaker attribution in unlabelled transcripts is inferred by the model.
 - The Ollama backend is for development only; its notes are not representative of Claude's.

@@ -10,16 +10,16 @@ flowchart TD
     G1 --> P3["3. Write (LLM)<br/>narrative S/O/A from verified narrative facts only"]
     G1 -- "medications, allergies, vitals, tests, plan" --> R
     P3 --> G2[Code: ground sentences against their cited facts]
-    G2 --> P4["4. Validate (Haiku, optional)<br/>each sentence vs its quotes"]
-    P4 --> R[Code: review list, allergy conflicts, render example-format note + JSON]
+    G2 --> P4["4. Validate (Haiku, optional)<br/>meaning of each fact and sentence vs its quotes"]
+    P4 --> R[Code: review list, render example-format note + JSON]
 ```
 
 | Module | Role |
 |---|---|
 | `normalize.py` | split the raw text into numbered utterances; render them for prompts |
 | `stages.py` | the four LLM phases and the checks on their direct output |
-| `grounding.py` | fact-vs-transcript and sentence-vs-fact rules |
-| `review.py` | "Items to Verify Before Signing", allergy-conflict check |
+| `grounding.py` | generic checks: exact quotes, numbers, citations (no vocabulary lists) |
+| `review.py` | "Items to Verify Before Signing" |
 | `render.py` | header and note in the example layout |
 | `pipeline.py` | wires the phases per file; one failing file does not stop the batch |
 | `llm.py` | backends with structured output, shared disk cache and usage totals: Anthropic (real) and Ollama (local stand-in for development) |

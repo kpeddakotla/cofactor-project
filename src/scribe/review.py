@@ -1,30 +1,7 @@
 """Build the "Items to Verify Before Signing" list (no LLM). Safety items come first."""
 
-from scribe.grounding import canon, words
+from scribe.grounding import canon
 from scribe.schemas import CODE_RENDERED, AsrFlag, Encounter, Fact, Rejection
-
-# Allergen -> terms in a plan that would conflict with it.
-CONFLICTS = {
-    "penicillin": {"penicillin", "amoxicillin", "augmentin", "ampicillin"},
-    "sulfa": {"sulfa", "sulfamethoxazole", "bactrim"},
-    "morphine": {"morphine"},
-}
-
-
-def allergy_conflicts(facts: list[Fact]) -> list[str]:
-    plans = [f for f in facts if f.category == "plan"]
-    items = []
-    for allergy in (f for f in facts if f.category == "allergy" and f.assertion != "absent"):
-        named = set(words(f"{allergy.text} {allergy.asr_suggested}"))
-        for allergen, risky in CONFLICTS.items():
-            if allergen not in named:
-                continue
-            for plan in plans:
-                if risky & set(words(plan.text)):
-                    items.append(f"ALLERGY CONFLICT: {allergen} allergy vs plan '{plan.text}'.")
-            if any("antibiotic" in canon(p.text) for p in plans):
-                items.append(f"Antibiotics are in the plan and a {allergen} allergy is recorded.")
-    return items
 
 
 def build_verify_items(
@@ -35,7 +12,8 @@ def build_verify_items(
     encounter: Encounter,
     flags: list[AsrFlag],
 ) -> list[str]:
-    items = allergy_conflicts(facts)
+    # Conflicts and contradictions (including treatment vs allergy) come first.
+    items = [f"Possible conflict or contradiction: {c}" for c in contradictions]
 
     # Suspected mis-transcriptions: allergies and medications first, raw text always shown.
     suspects = sorted(
@@ -58,15 +36,12 @@ def build_verify_items(
 
     # A rejected safety-critical fact must never disappear silently.
     for r in rejections:
-        if r.stage == "facts" and r.category in CODE_RENDERED:
+        if r.stage in ("facts", "verify") and r.category in CODE_RENDERED:
             items.append(
                 f'Left out, could not be verified ({r.category}): "{r.item}" ({r.reason}).'
             )
 
-    items += [f"Possible contradiction: {c}" for c in contradictions]
-    items += [
-        f'Removed sentence: "{r.item}" ({r.reason}).' for r in rejections if r.stage != "facts"
-    ]
+    items += [f'Removed sentence: "{r.item}" ({r.reason}).' for r in rejections if not r.category]
     items += doubts
 
     categories = {f.category for f in facts}
@@ -85,7 +60,7 @@ def build_verify_items(
             + "; ".join(sensitive)
         )
 
-    other_dropped = sum(r.stage == "facts" and r.category not in CODE_RENDERED for r in rejections)
+    other_dropped = sum(bool(r.category) and r.category not in CODE_RENDERED for r in rejections)
     if other_dropped:
         items.append(f"{other_dropped} other extracted statement(s) failed grounding (see JSON).")
     return items

@@ -1,5 +1,7 @@
 """Offline stand-in for the LLM plus builders for fake stage outputs."""
 
+import re
+
 from scribe.llm import new_usage
 from scribe.schemas import (
     AsrFlag,
@@ -18,7 +20,8 @@ from scribe.schemas import (
 
 
 class FakeLLM:
-    """Returns a canned response per schema type; an Exception instance is raised instead."""
+    """Returns a canned response per schema type. An Exception is raised instead; a callable
+    is called with the user message, so a fake validator can judge what it is sent."""
 
     def __init__(self, responses: dict):
         self.responses = responses
@@ -31,7 +34,7 @@ class FakeLLM:
         response = self.responses[schema]
         if isinstance(response, Exception):
             raise response
-        return response
+        return response(user) if callable(response) else response
 
 
 def fact(text, quote, ids, category="symptom", assertion="present", section="S", **extra):
@@ -71,7 +74,8 @@ def encounter(start, end, **header):
 
 def visit_responses() -> dict:
     """A faithful run over tests/fixtures/synthetic_visit.txt, plus deliberate errors:
-    an invented vital (F7), a sentence adding a side, and one citing a safety-critical fact."""
+    an invented vital (F7, caught by code), a flipped negation (F8, caught by the validator),
+    a sentence adding a side (validator) and one citing a safety-critical fact (code)."""
     roles = ["clinician", "patient", "clinician", "patient", "clinician", "patient"]
     roles += ["patient", "clinician", "clinician"]
     preparation = Preparation(
@@ -130,6 +134,8 @@ def visit_responses() -> dict:
             id="F6",
         ),
         fact("Temperature 101.", "No fever", [4], category="vital", section="O", id="F7"),
+        # Passes the code checks (real quote, no numbers) but means the opposite of its quote.
+        fact("Reports fever.", "No fever", [4], id="F8"),
     ]
     sentences = [
         sentence("The patient reports a cough for three days.", ["F1"]),
@@ -142,12 +148,37 @@ def visit_responses() -> dict:
     return {
         Preparation: preparation,
         Extraction: Extraction(
-            encounters=[EncounterFacts(encounter_index=0, facts=facts, contradictions=[])]
+            encounters=[
+                EncounterFacts(
+                    encounter_index=0,
+                    facts=facts,
+                    contradictions=[
+                        "Amoxicillin is planned despite a reported penicillin allergy."
+                    ],
+                )
+            ]
         ),
         Narrative: Narrative(
             encounters=[EncounterNarrative(encounter_index=0, sentences=sentences)]
         ),
-        Verdicts: Verdicts(
-            verdicts=[Verdict(index=i, verdict="supported", reason="ok") for i in range(4)]
-        ),
+        Verdicts: fake_validator(PLANTED_MEANING_ERRORS),
     }
+
+
+# Claims a careful validator would contradict: wrong negation and an invented side.
+PLANTED_MEANING_ERRORS = ("Claim: Reports fever.", "right ear")
+
+
+def fake_validator(wrong: tuple[str, ...] = ()):
+    """Contradicts any item containing one of `wrong`, supports the rest."""
+
+    def judge(user: str) -> Verdicts:
+        verdicts = []
+        for block in user.split("\n\n"):
+            index = int(re.match(r"Item (\d+)", block).group(1))
+            bad = any(w in block for w in wrong)
+            verdict = "contradicted" if bad else "supported"
+            verdicts.append(Verdict(index=index, verdict=verdict, reason="planted"))
+        return Verdicts(verdicts=verdicts)
+
+    return judge

@@ -4,13 +4,14 @@ each encounter separately and return its facts under its encounter_index. Never 
 between encounters. Bracketed notes such as [Complies] are transcriber descriptions of actions,
 not speech; they may be quoted like any other text.
 
-Every fact is checked by software against the transcript and discarded if it fails:
+Software checks every quote and number against the transcript, and an independent reviewer then
+checks that each fact means what its quote says. Facts that fail are discarded:
 - id: F1, F2, ... unique within the encounter.
 - quote: copied exactly from the spoken text (not the U-id or labels), contiguous, with no
   corrections or ellipses.
 - utterance_ids: every U-id the quote touches.
-- text: a concise third-person clinical statement. Any number, unit, side (left/right) or drug name
-  in text must also be in the quote. Do not add anything the quote does not say.
+- text: a concise third-person clinical statement that says no more than the quote. Any number in
+  text must also be in the quote, as digits or words.
 - If the answer is just "no", include the question in the quote so the negative is clear.
 
 Fields:
@@ -36,7 +37,9 @@ Fields:
   text may then use the correction. Else both "".
 - icd10: a suggested ICD-10-CM code for impression facts only, else "".
 
-contradictions: statements in the transcript that conflict with each other, one sentence each.
+contradictions: statements in the encounter that conflict with each other, and any planned
+treatment that conflicts with something the patient reported (for example a drug they said they
+are allergic to). One sentence each.
 
 Never invent findings. Actions described without a stated result (for example "I'm going to listen
 to your heart") are not findings; only record a result the clinician actually states. A transcript

@@ -18,8 +18,17 @@ from scribe.schemas import (
     Verdicts,
 )
 
-# Per encounter: kept sentences, removed sentences, doubts for the clinician.
-Checked = tuple[list[Sentence], list[Rejection], list[str]]
+# Per encounter: kept facts, kept sentences, removed items, doubts for the clinician.
+Checked = tuple[list[Fact], list[Sentence], list[Rejection], list[str]]
+
+# How each assertion is stated to the validator, so it can check negation and attribution.
+ASSERTION_MEANING = {
+    "present": "true of the patient now",
+    "absent": "absent: denied or negative",
+    "possible": "suspected or possible, not confirmed",
+    "historical": "the patient's past history",
+    "family": "about a relative, not the patient",
+}
 
 
 def _prompt(name: str) -> str:
@@ -129,27 +138,36 @@ def write(
 
 
 # --- Phase 4: validate (optional) ---
+def _asr_note(facts: list[Fact]) -> str:
+    # Same ASR corrections the writer saw, so a correct fix is not judged unsupported.
+    notes = [f'heard "{f.asr_heard}", likely "{f.asr_suggested}"' for f in facts if f.asr_heard]
+    return f"\nLikely mis-transcriptions: {'; '.join(notes)}" if notes else ""
+
+
 def validate(
-    llm: LLM, settings: Settings, encounters: list[tuple[list[Sentence], list[Fact]]]
+    llm: LLM, settings: Settings, encounters: list[tuple[list[Fact], list[Sentence]]]
 ) -> list[Checked]:
-    """One call on a smaller model for the whole file. Fails closed: a sentence without a
-    verdict is flagged for the clinician."""
+    """Independent meaning check of every fact and sentence against only its own quotes,
+    in one call on a smaller model. Fails closed: an item without a verdict is flagged."""
     if not settings.validate:
-        return [(sentences, [], []) for sentences, _ in encounters]
+        return [(facts, sentences, [], []) for facts, sentences in encounters]
 
     items = []
-    for sentences, facts in encounters:
+    for facts, sentences in encounters:
         by_id = {f.id: f for f in facts}
+        for f in facts:
+            items.append(
+                f"Item {len(items)} (fact)\nClaim: {f.text}\n"
+                f"Recorded as: {ASSERTION_MEANING[f.assertion]}; said by {f.speaker}\n"
+                f'Source quote: "{f.quote}"{_asr_note([f])}'
+            )
         for sentence in sentences:
-            # Each item carries only its own source quotes, never the rest of the note.
             cited = [by_id[i] for i in sentence.fact_ids]
             quotes = " / ".join(f'"{f.quote}"' for f in cited)
-            item = f"Item {len(items)}\nSentence: {sentence.text}\nSource quotes: {quotes}"
-            # Same ASR corrections the writer saw, so a correct fix is not judged unsupported.
-            asr = [
-                f'heard "{f.asr_heard}", likely "{f.asr_suggested}"' for f in cited if f.asr_heard
-            ]
-            items.append(f"{item}\nLikely mis-transcriptions: {'; '.join(asr)}" if asr else item)
+            items.append(
+                f"Item {len(items)} (sentence)\nClaim: {sentence.text}\n"
+                f"Source quotes: {quotes}{_asr_note(cited)}"
+            )
 
     verdicts = {}
     if items:
@@ -159,21 +177,41 @@ def validate(
             )
             verdicts = {v.index: v for v in result.verdicts}
         except Exception as error:
-            print(f"warning: validation failed, sentences left unchecked: {error}")
+            print(f"warning: validation failed, items left unchecked: {error}")
 
     results, index = [], 0
-    for sentences, _ in encounters:
-        kept, removed, doubts = [], [], []
-        for sentence in sentences:
+    for facts, sentences in encounters:
+        kept_facts, kept_sentences, removed, doubts = [], [], [], []
+        for f in facts:
             verdict = verdicts.get(index)
             index += 1
             if verdict and verdict.verdict == "contradicted":
-                removed.append(Rejection(item=sentence.text, reason=verdict.reason, stage="verify"))
+                removed.append(
+                    Rejection(
+                        item=f.text, reason=verdict.reason, stage="verify", category=f.category
+                    )
+                )
                 continue
-            kept.append(sentence)
+            kept_facts.append(f)
             if verdict is None:
-                doubts.append(f'Not checked by the validator: "{sentence.text}"')
+                doubts.append(f'Not checked by the validator ({f.category}): "{f.text}"')
             elif verdict.verdict == "unsupported":
-                doubts.append(f'Possibly unsupported: "{sentence.text}" ({verdict.reason})')
-        results.append((kept, removed, doubts))
+                doubts.append(f'Possibly unsupported ({f.category}): "{f.text}" ({verdict.reason})')
+
+        kept_ids = {f.id for f in kept_facts}
+        for sentence in sentences:
+            verdict = verdicts.get(index)
+            index += 1
+            if not set(sentence.fact_ids) <= kept_ids:
+                reason = "cites a fact the validator rejected"
+                removed.append(Rejection(item=sentence.text, reason=reason, stage="verify"))
+            elif verdict and verdict.verdict == "contradicted":
+                removed.append(Rejection(item=sentence.text, reason=verdict.reason, stage="verify"))
+            else:
+                kept_sentences.append(sentence)
+                if verdict is None:
+                    doubts.append(f'Not checked by the validator: "{sentence.text}"')
+                elif verdict.verdict == "unsupported":
+                    doubts.append(f'Possibly unsupported: "{sentence.text}" ({verdict.reason})')
+        results.append((kept_facts, kept_sentences, removed, doubts))
     return results

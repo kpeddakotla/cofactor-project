@@ -1,4 +1,5 @@
-"""Adversarial tests: each deliberately corrupted LLM output must be caught (ADR 0004)."""
+"""Adversarial tests for the deterministic layer (ADR 0007). Meaning errors are the
+validator's job and are tested in test_stages.py and the integration tests."""
 
 import pytest
 
@@ -17,13 +18,10 @@ def utterances(read_fixture):
     ("bad", "reason"),
     [
         (fact("Temperature 101.", "No fever", [4]), "number"),
-        (fact("Reports fever.", "No fever", [4]), "negation"),
-        (fact("Denies cough.", "I've had a cough", [2], assertion="absent"), "no negation"),
-        (fact("Right ear is red.", "Your left ear looks red", [8]), "side"),
         (fact("Amoxicillin 800 mg.", "start amoxicillin 500 mg", [9]), "number"),
-        (fact("Takes ibuprofen.", "I've had a cough", [2]), "drug"),
-        (fact("History of lung cancer.", "My grandma had lung cancer", [7], "history"), "relative"),
+        (fact("Cough for 4 days.", "a cough for three days", [2]), "number"),
         (fact("Cough.", "I've had a cough", [99]), "quote not found"),
+        (fact("Cough.", "I've had a cough", [4]), "quote not found"),  # wrong line cited
         (fact("Chest pain.", "I have chest pain", [2]), "quote not found"),
         (fact("Cough.", "I've had a cough", [2], asr_heard="coff"), "mis-transcription"),
     ],
@@ -35,6 +33,10 @@ def test_corrupted_facts_are_rejected(utterances, bad, reason):
 def test_faithful_facts_pass(utterances):
     facts = visit_responses()[Extraction].encounters[0].facts
     assert [check_fact(f, utterances) for f in facts[:6]] == [None] * 6
+
+
+def test_spelled_numbers_match_digits(utterances):
+    assert check_fact(fact("Cough for 3 days.", "a cough for three days", [2]), utterances) is None
 
 
 def test_sentences_citing_rejected_facts_are_dropped(utterances):
@@ -69,10 +71,6 @@ def _facts(*raw):
     ("text", "ids", "reason"),
     [
         ("Cough for 5 days.", ["F1"], "new number"),
-        ("Right-sided cough.", ["F1"], "new side"),
-        ("Cough treated with morphine.", ["F1"], "new drug"),
-        ("Denies cough.", ["F1"], "adds a negation"),
-        ("Reports fever.", ["F2"], "drops the negation"),
         ("Takes Benadryl.", ["F3"], "safety-critical"),
         ("Cough.", ["F9"], "unknown facts"),
         ("Cough.", [], "cites no facts"),

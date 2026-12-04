@@ -35,36 +35,39 @@ def build_notes(llm: LLM, settings: Settings, source: str, raw: str) -> list[Not
 
     written = stages.write(llm, settings, encounters, facts)
     prose = [ground_sentences(s, f) for s, f in zip(written, facts, strict=True)]
-    kept = [(sentences, f) for (sentences, _), f in zip(prose, facts, strict=True)]
+    kept = [(f, sentences) for f, (sentences, _) in zip(facts, prose, strict=True)]
     checked = stages.validate(llm, settings, kept)
     # Usage covers the whole file, since the calls are shared by its encounters.
     usage = {f"file_{k}": round(llm.usage[k] - before[k], 2) for k in before}
 
     notes = []
     for i, encounter in enumerate(encounters):
-        sentences, removed, doubts = checked[i]
+        encounter_facts, sentences, removed, doubts = checked[i]
         rejections = grounded[i][1] + prose[i][1] + removed
         scope_ids = {u.id for u in scopes[i]}
         scope_flags = [f for f in flags if f.utterance_id in scope_ids]
         items = problems + build_verify_items(
-            extracted[i][1], facts[i], rejections, doubts, encounter, scope_flags
+            extracted[i][1], encounter_facts, rejections, doubts, encounter, scope_flags
         )
         if not settings.validate:
-            items.append("Independent validation was skipped for this note.")
-        dropped = sum(r.stage == "facts" for r in rejections)
+            items.append(
+                "Independent validation was skipped: negation, attribution and terminology "
+                "were not checked."
+            )
+        dropped = sum(bool(r.category) for r in rejections)  # only fact rejections have one
         notes.append(
             Note(
                 source=source,
                 encounter=encounter,
-                header=build_header(encounter, facts[i], scopes[i]),
+                header=build_header(encounter, encounter_facts, scopes[i]),
                 utterances=scopes[i],
-                facts=facts[i],
+                facts=encounter_facts,
                 sentences=sentences,
                 rejections=rejections,
                 verify_items=items,
                 metrics=usage
                 | {
-                    "facts_kept": len(facts[i]),
+                    "facts_kept": len(encounter_facts),
                     "facts_dropped": dropped,
                     "sentences_removed": len(rejections) - dropped,
                 },

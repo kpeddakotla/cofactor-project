@@ -48,25 +48,27 @@ def test_note_follows_the_example_layout(run):
 def test_invented_content_stays_out_of_the_note_body(run):
     _, note, sidecar = run
     body = note.split("**Items to Verify")[0]
-    assert "101" not in body and "right ear" not in body
+    assert "101" not in body and "right ear" not in body and "Reports fever" not in body
     assert "No physical examination or vital signs" in body
-    assert {r["stage"] for r in sidecar["rejections"]} == {"facts", "prose"}
+    assert {r["stage"] for r in sidecar["rejections"]} == {"facts", "prose", "verify"}
 
 
 def test_review_list_surfaces_safety_issues(run):
     _, note, _ = run
     review = note.split("**Items to Verify Before Signing:**")[1]
-    assert "ALLERGY CONFLICT: penicillin" in review
+    assert "Possible conflict or contradiction: Amoxicillin is planned" in review
     assert 'heard "penicellin"' in review
     assert "sofa" not in review  # the prepare flag that was not in its line was dropped
     assert "could not be verified (vital)" in review
 
 
-def test_sentence_restating_an_allergy_is_removed(run):
+def test_each_planted_error_is_caught_by_the_right_layer(run):
     _, _, sidecar = run
-    reasons = [r["reason"] for r in sidecar["rejections"] if r["stage"] == "prose"]
-    assert any("safety-critical" in r for r in reasons)
-    assert any("new side" in r for r in reasons)
+    caught = {(r["stage"], r["item"]) for r in sidecar["rejections"]}
+    assert ("facts", "Temperature 101.") in caught  # code: number not in quote
+    assert ("prose", "The patient is allergic to penicillin.") in caught  # code: safety-critical
+    assert ("verify", "Reports fever.") in caught  # validator: flipped negation
+    assert ("verify", "The patient also has right ear pain.") in caught  # validator: invented side
 
 
 def test_four_llm_calls_per_file_in_phase_order(run):
