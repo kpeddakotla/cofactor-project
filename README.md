@@ -1,32 +1,45 @@
-# cofactor-project
+# scribe: ambient-scribe transcripts → verifiable SOAP notes
 
-## Setup
+> **Why this exists:** [docs/proposal.md](docs/proposal.md) covers the problem, what goes wrong with a naive scribe, and how this pipeline addresses it.
+> **Requirements checklist:** [docs/assignment/README.md](docs/assignment/README.md)
+> **Sections 2–3 (RAG and agentic design):** [docs/design/sections_2_3.md](docs/design/sections_2_3.md)
+
+## Quickstart
 ```
 python -m venv .venv
 .venv\Scripts\activate        # Windows  (source .venv/bin/activate on macOS/Linux)
 pip install -e ".[dev]"
-pre-commit install
+copy .env.example .env        # then set ANTHROPIC_API_KEY
+python -m scribe run data/raw/transcripts --out outputs/
 ```
+The generated notes are committed in [outputs/](outputs/), so you can read them without an API key.
 
-## Run
+## Pipeline at a glance
+TODO (diagram and stage descriptions; see ADR 0002)
+
+## Design decisions
+- [ADR 0001: Anthropic SDK with Pydantic schemas](docs/decisions/0001-llm-provider-and-sdk.md)
+- [ADR 0002: Extract → verify → compose chain](docs/decisions/0002-extract-verify-compose-chain.md)
+- [ADR 0003: Output format mirrors the example SOAP note](docs/decisions/0003-output-format.md)
+
+## What's better done without an LLM
 TODO
 
-## Test
+## Prompt engineering
+TODO (prompts live in [prompts/](prompts/))
+
+## Data findings
+TODO (summary of the transcript quirks; see the plan)
+
+## Evaluation
+TODO (see [docs/eval_results.md](docs/eval_results.md))
+
+## Test / lint
 ```
-pytest                    # all
-pytest tests/unit         # unit only
-pytest -m integration     # by marker
-pytest --cov              # coverage
+pytest                    # unit and integration tests, no network
+pytest -m live            # real API calls (needs a key)
+ruff check . && ruff format --check .
 ```
 
-## Lint / format
-```
-ruff check . --fix
-ruff format .
-```
-
-## Design decisions & tradeoffs
-TODO (see `docs/decisions/`)
-
-## What I'd do with more time
+## Limitations and future work
 TODO

@@ -1,6 +1,7 @@
 # Project guide
 
-Take-home project, Python (src layout, package `app`, pytest, ruff).
+Cofactor AI MLE take-home: a transcript → SOAP-note pipeline (`src/scribe`), plus design docs for RAG and agentic EMR systems. Python, src layout, pytest, ruff, Anthropic SDK.
+Why: docs/proposal.md. Plan: .claude/plans/2026-12-04-soap-pipeline.md. Requirements: docs/assignment/README.md.
 
 ## Layout
 - `src/` application code
@@ -18,4 +19,11 @@ Take-home project, Python (src layout, package `app`, pytest, ruff).
 ## Commands
 - Install: `pip install -e ".[dev]"`
 - Test: `pytest` (markers: integration, e2e); lint: `ruff check . && ruff format --check .`
-- Run: TODO
+- Run: `python -m scribe run data/raw/transcripts --out outputs/` (needs `ANTHROPIC_API_KEY` in `.env`)
+- Live API tests: `pytest -m live` (skipped by default)
+
+## Project rules
+- Output notes must match the layout of the example SOAP note (ADR 0003). Extras go inside that structure.
+- The LLM only does judgement work: segment, extract, compose. Normalization, verification, safety rules and rendering are code.
+- Never commit the assignment PDFs (they are confidential). The repo must stay private.
+- Tests must not hit the network. Use the FakeLLM fixture; real calls are marked `live`.

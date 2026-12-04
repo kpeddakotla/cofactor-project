@@ -4,4 +4,4 @@ pytestmark = pytest.mark.integration
 
 
 def test_package_imports():
-    import app  # noqa: F401
+    import scribe  # noqa: F401

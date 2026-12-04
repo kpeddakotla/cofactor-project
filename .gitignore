@@ -27,6 +27,12 @@ coverage/
 
 # Data (keep folders, ignore contents)
 data/raw/*
+!data/raw/transcripts/
 data/processed/*
 !data/**/.gitkeep
+# Never commit the assignment PDFs (marked confidential)
+*.pdf
+
+# LLM response cache (reruns are free + deterministic; not committed)
+.cache/
 *.egg-info/
