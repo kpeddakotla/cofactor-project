@@ -7,7 +7,7 @@ import pytest
 from scribe import cli
 from scribe.config import Settings
 from scribe.pipeline import process_file
-from scribe.schemas import Composition, Extraction
+from scribe.schemas import Draft
 from tests.helpers.fake_llm import FakeLLM, visit_responses
 
 pytestmark = pytest.mark.integration
@@ -61,17 +61,16 @@ def test_review_list_surfaces_safety_issues(run):
     assert "could not be verified (vital)" in review
 
 
-def test_safety_critical_facts_never_reach_the_writing_llm(run):
-    llm, _, _ = run
-    compose_input = next(user for name, user, _ in llm.calls if name == Composition.__name__)
-    assert "F1" in compose_input
-    assert "amoxicillin" not in compose_input and "penicillin" not in compose_input
+def test_exactly_two_llm_calls_per_file(run):
+    llm, _, sidecar = run
+    assert [name for name, _, _ in llm.calls] == ["Draft", "Verdicts"]
+    assert sidecar["metrics"]["file_calls"] == 2
 
 
-def test_a_failing_stage_is_reported_not_raised(fixtures_dir, tmp_path):
-    llm = FakeLLM(visit_responses() | {Extraction: RuntimeError("boom")})
+def test_a_failing_draft_is_reported_not_raised(fixtures_dir, tmp_path):
+    llm = FakeLLM(visit_responses() | {Draft: RuntimeError("boom")})
     errors = process_file(llm, SETTINGS, fixtures_dir / "synthetic_visit.txt", tmp_path)
-    assert errors == ["synthetic_visit: boom"]
+    assert errors == ["synthetic_visit.txt: boom"]
 
 
 def test_cli_without_key_exits_cleanly(fixtures_dir, monkeypatch, capsys):

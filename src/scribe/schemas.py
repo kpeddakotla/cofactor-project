@@ -35,7 +35,7 @@ class Utterance(BaseModel):
     text: str
 
 
-# --- Stage 1: segmentation (indices only, so it cannot invent content) ---
+# --- LLM call 1: split, extract and write in one response ---
 class Segment(BaseModel):
     start: int
     end: int
@@ -43,12 +43,8 @@ class Segment(BaseModel):
     label: str
 
 
-class Segmentation(BaseModel):
-    segments: list[Segment]
-
-
-# --- Stage 2: extraction ---
-class ExtractedFact(BaseModel):
+class Fact(BaseModel):
+    id: str  # unique within the encounter; sentences cite it
     section: Section
     category: Category
     text: str
@@ -62,31 +58,29 @@ class ExtractedFact(BaseModel):
     icd10: str  # only for impression facts, else ""
 
 
-class Extraction(BaseModel):
-    patient_name: str
-    patient_dob: str
-    date_of_service: str
-    location: str
-    clinician: str
-    facts: list[ExtractedFact]
-    contradictions: list[str]
-
-
-class Fact(ExtractedFact):
-    id: str  # assigned by code, never by the LLM
-
-
-# --- Stages 4 and 6: narrative and verification ---
 class Sentence(BaseModel):
     section: Literal["S", "O", "A"]
     text: str
     fact_ids: list[str]
 
 
-class Composition(BaseModel):
+class EncounterDraft(BaseModel):
+    segment: Segment
+    patient_name: str
+    patient_dob: str
+    date_of_service: str
+    location: str
+    clinician: str
+    facts: list[Fact]
     sentences: list[Sentence]
+    contradictions: list[str]
 
 
+class Draft(BaseModel):
+    encounters: list[EncounterDraft]
+
+
+# --- LLM call 2: independent verification ---
 class Verdict(BaseModel):
     index: int
     verdict: Literal["supported", "unsupported", "contradicted"]

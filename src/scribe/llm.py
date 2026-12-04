@@ -48,7 +48,7 @@ class AnthropicLLM:
         # Streaming avoids HTTP timeouts; fallbacks reroute safety-classifier refusals.
         with self.client.beta.messages.stream(
             model=model,
-            max_tokens=32000,
+            max_tokens=64000,
             system=system,
             messages=[{"role": "user", "content": user}],
             output_format=schema,

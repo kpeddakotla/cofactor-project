@@ -1,7 +1,7 @@
 """Build the "Items to Verify Before Signing" list (no LLM). Safety items come first."""
 
 from scribe.grounding import canon, words
-from scribe.schemas import CODE_RENDERED, Extraction, Fact, Rejection, Segment
+from scribe.schemas import CODE_RENDERED, Fact, Rejection, Segment
 
 # Allergen -> terms in a plan that would conflict with it.
 CONFLICTS = {
@@ -28,7 +28,7 @@ def allergy_conflicts(facts: list[Fact]) -> list[str]:
 
 
 def build_verify_items(
-    extraction: Extraction,
+    contradictions: list[str],
     facts: list[Fact],
     rejections: list[Rejection],
     doubts: list[str],
@@ -54,7 +54,7 @@ def build_verify_items(
                 f'Left out, could not be verified ({r.category}): "{r.item}" ({r.reason}).'
             )
 
-    items += [f"Possible contradiction: {c}" for c in extraction.contradictions]
+    items += [f"Possible contradiction: {c}" for c in contradictions]
     items += [
         f'Removed sentence: "{r.item}" ({r.reason}).' for r in rejections if r.stage != "facts"
     ]
@@ -69,8 +69,6 @@ def build_verify_items(
         ):
             if category not in categories:
                 items.append(message)
-    if encounter.label == "UNVERIFIED SPLIT":
-        items.append("Encounter boundaries could not be validated; check for multiple visits.")
 
     if sensitive := [f.text for f in facts if f.sensitive]:
         items.append(

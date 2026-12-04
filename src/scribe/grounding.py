@@ -5,8 +5,9 @@ while a false acceptance could end up in a signed note.
 """
 
 import re
+from collections import Counter
 
-from scribe.schemas import ExtractedFact, Fact, Sentence, Utterance
+from scribe.schemas import CODE_RENDERED, EncounterDraft, Fact, Rejection, Sentence, Utterance
 
 _UNITS = """zero one two three four five six seven eight nine ten eleven twelve thirteen
 fourteen fifteen sixteen seventeen eighteen nineteen""".split()  # noqa: SIM905
@@ -59,7 +60,7 @@ def quote_found(quote: str, utterances: list[Utterance], ids: list[int]) -> bool
     return canon(quote) in canon(span)
 
 
-def check_fact(fact: ExtractedFact, utterances: list[Utterance]) -> str | None:
+def check_fact(fact: Fact, utterances: list[Utterance]) -> str | None:
     """Return why a fact is rejected, or None if it passes."""
     if not quote_found(fact.quote, utterances, fact.utterance_ids):
         return "quote not found in the cited utterances"
@@ -98,6 +99,8 @@ def check_sentence(sentence: Sentence, facts: dict[str, Fact]) -> str | None:
     if unknown := [i for i in sentence.fact_ids if i not in facts]:
         return f"cites unknown facts: {', '.join(unknown)}"
     cited = [facts[i] for i in sentence.fact_ids]
+    if any(f.category in CODE_RENDERED for f in cited):
+        return "restates safety-critical facts, which only code may print"
     source = " ".join(f"{f.text} {f.quote} {f.asr_suggested}" for f in cited)
     sentence_words, source_words = set(words(sentence.text)), set(words(source))
 
@@ -114,3 +117,29 @@ def check_sentence(sentence: Sentence, facts: dict[str, Fact]) -> str | None:
     if all(f.assertion == "absent" for f in cited) and not has_negation(sentence.text):
         return "drops the negation in the cited facts"
     return None
+
+
+def ground(
+    draft: EncounterDraft, utterances: list[Utterance]
+) -> tuple[list[Fact], list[Sentence], list[Rejection]]:
+    """The grounding step: check every fact against the transcript, then every sentence
+    against the facts that survived."""
+    ids = Counter(f.id for f in draft.facts)
+    facts, rejections = [], []
+    for fact in draft.facts:
+        reason = "duplicate fact id" if ids[fact.id] > 1 else check_fact(fact, utterances)
+        if reason:
+            rejections.append(
+                Rejection(item=fact.text, reason=reason, stage="facts", category=fact.category)
+            )
+        else:
+            facts.append(fact)
+
+    by_id = {f.id: f for f in facts}
+    sentences = []
+    for sentence in draft.sentences:
+        if reason := check_sentence(sentence, by_id):
+            rejections.append(Rejection(item=sentence.text, reason=reason, stage="prose"))
+        else:
+            sentences.append(sentence)
+    return facts, sentences, rejections

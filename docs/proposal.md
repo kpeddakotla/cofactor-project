@@ -29,13 +29,12 @@ Clinicians spend much of their working day on documentation. Physicians spend ne
 | **Unmeasurable quality** | No way to say how often the note is right, or what it costs | — |
 
 ## 4. Our solution
-A pipeline that produces a SOAP note in the exact layout of the example, plus the evidence needed to trust it:
+A pipeline that produces a SOAP note in the exact layout of the example, plus the evidence needed to trust it. It uses two LLM calls per transcript file, with code doing the rest:
 1. **Clean (code):** join transcript fragments and number every utterance.
-2. **Split (LLM):** find where each encounter starts and ends and classify it as clinical visit, exam only, screening, bad-news consult or administrative. Code checks the split.
-3. **Extract (LLM):** pull out individual facts. Each fact records its SOAP section, whether it is present, absent, possible, past or family history, who said it, and an exact supporting quote.
-4. **Verify (code):** check every quote against the transcript and drop any fact that can't be supported.
-5. **Write (LLM):** write the note only from verified facts. Sections with nothing documented say so.
-6. **Check and format (code):**
+2. **Draft (LLM):** find where each encounter starts and ends and classify it; pull out individual facts, each marked present, absent, possible, past or family history, with an exact supporting quote; and write the narrative, citing facts for every sentence.
+3. **Ground (code):** check the split, then every quote against the transcript, then every sentence against the surviving facts. Anything unsupported is dropped.
+4. **Verify (second LLM):** independently judge each sentence against only its source quotes.
+5. **Check and format (code):**
    - allergy and medication safety rules
    - sensitive-content tagging
    - the action-item Plan list

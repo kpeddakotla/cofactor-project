@@ -27,6 +27,8 @@ Other details: phonetic drug and allergen errors ("exedin" = Excedrin, "sofa" = 
 The example EMR notes are **internally inconsistent**. The simple note lists NKDA but also penicillin and sulfa allergies, and gives diarrhea as both 2 and 5 days. The complex note gives stage IIIB but lists brain and liver metastases, says RUL in one place and LUL in another, and calls the brain MRI negative while listing a brain metastasis. That makes a strong motivation for the validator and consistency agents in Sections 2 and 3.
 ⚠ The PDF is marked "Confidential: Not for Publication", so the **GitHub repo must be private**. I'll copy the transcripts into `data/raw/` but not commit the PDFs.
 
+> Updated by ADR 0005: segment, extract and compose are now one LLM call. The diagram below shows the original stages.
+
 ## Section 1: pipeline design (one LLM role per stage, deterministic code everywhere else)
 **Grounding principle (ADR 0004): the LLM proposes, code decides.** Every LLM output is checked against the *original transcript*, never only against a previous LLM's output, so errors cannot stack up across stages.
 ```
