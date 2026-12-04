@@ -2,7 +2,7 @@ import pytest
 
 from scribe import stages
 from scribe.config import Settings
-from scribe.normalize import normalize
+from scribe.normalize import normalize, render_transcript
 from scribe.schemas import (
     AsrFlag,
     EncounterFacts,
@@ -10,7 +10,8 @@ from scribe.schemas import (
     Extraction,
     Narrative,
     Preparation,
-    SpeakerLabel,
+    TurnMarker,
+    Utterance,
     Verdict,
     Verdicts,
 )
@@ -20,9 +21,52 @@ SETTINGS = Settings(api_key="", model="main", verify_model="small", cache_dir=No
 UTTERANCES = normalize("A: one\nB: I take sofa pills\nA: three")
 
 
-def test_preparation_labels_without_changing_text():
+MIXED = "whether this could be cancer god i didn't expect that"
+
+
+def _markers(*turns):
+    return [TurnMarker(utterance_id=1, starts_with=s, role=r) for s, r in turns]
+
+
+def test_two_speakers_in_one_line_are_separated_without_changing_text():
+    markers = _markers(("whether this could", "clinician"), ("god i didn't", "patient"))
+    turns = stages.locate_turns(MIXED, markers)
+    utterance = Utterance(id=1, text=MIXED, turns=turns)
+
+    assert render_transcript([utterance], with_roles=True) == (
+        "U1 [clinician] whether this could be cancer [patient] god i didn't expect that"
+    )
+    assert utterance.text == MIXED
+
+
+@pytest.mark.parametrize(
+    "turns",
+    [
+        [("something else", "patient")],  # words not in the line
+        [("god i", "patient"), ("whether this", "clinician")],  # out of order
+        [("", "patient")],
+    ],
+)
+def test_a_bad_marker_leaves_the_line_unclear(turns):
+    assert stages.locate_turns(MIXED, _markers(*turns)) == []
+
+
+def test_words_before_the_first_marker_are_unclear():
+    turns = stages.locate_turns(MIXED, _markers(("god i", "patient")))
+    assert [(t.start, t.role) for t in turns] == [(0, "unclear"), (MIXED.index("god"), "patient")]
+
+
+def test_bracketed_note_stays_whole_when_it_opens_a_turn():
+    text = "open wide [Complies] good"
+    turns = stages.locate_turns(
+        text, _markers(("open wide", "clinician"), ("Complies", "patient"), ("good", "clinician"))
+    )
+    assert text[turns[1].start : turns[2].start].strip() == "[Complies]"
+
+
+def test_preparation_keeps_only_flags_found_in_their_line():
     prep = Preparation(
-        speakers=[SpeakerLabel(id=1, role="clinician"), SpeakerLabel(id=99, role="patient")],
+        turns=[TurnMarker(utterance_id=99, starts_with="x", role="patient")],
         encounters=[encounter(1, 3)],
         asr_flags=[
             AsrFlag(utterance_id=2, heard="sofa", suggested="sulfa"),
@@ -31,7 +75,7 @@ def test_preparation_labels_without_changing_text():
         ],
     )
     labelled, flags, problems = stages.apply_preparation(prep, UTTERANCES)
-    assert [u.role for u in labelled] == ["clinician", "unclear", "unclear"]
+    assert [u.turns for u in labelled] == [[], [], []]
     assert [u.text for u in labelled] == [u.text for u in UTTERANCES]
     assert [(f.utterance_id, f.heard) for f in flags] == [(2, "sofa")]
     assert problems == []

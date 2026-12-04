@@ -43,6 +43,8 @@ def build_verify_items(
 
     items += [f'Removed sentence: "{r.item}" ({r.reason}).' for r in rejections if not r.category]
     items += doubts
+    if unsure := [f.text for f in facts if "unclear" in f.speaker]:
+        items.append("Who said this could not be determined: " + "; ".join(unsure))
 
     categories = {f.category for f in facts}
     if encounter.encounter_type != "administrative":

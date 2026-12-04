@@ -30,7 +30,7 @@ Clinicians spend much of their working day on documentation. Physicians spend ne
 
 ## 4. Our solution
 A pipeline that produces a SOAP note in the exact layout of the example, plus the evidence needed to trust it. Each LLM phase has one job, and code checks its output before the next phase runs:
-1. **Prepare (LLM):** label who is speaking on every line, split the file into visits, note the patient and clinician, and flag likely mis-transcriptions. It labels the transcript and never rewrites it, so everything stays checkable against what was actually said.
+1. **Prepare (LLM):** mark who is speaking, including when one line holds two people, split the file into visits, note the patient and clinician, and flag likely mis-transcriptions. It labels the transcript and never rewrites it, so everything stays checkable against what was actually said.
 2. **Extract (LLM):** pull out individual facts, each marked present, absent, possible, past or family history, with an exact supporting quote. **Code then grounds every fact against the transcript** and drops any it can't support.
 3. **Write (LLM):** write the narrative from verified facts only, never the transcript, citing facts in every sentence. **Code then grounds every sentence** against its facts.
 4. **Validate (smaller LLM, optional):** independently judge each sentence against only its source quotes.

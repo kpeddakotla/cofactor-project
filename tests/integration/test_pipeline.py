@@ -91,10 +91,18 @@ def test_skipping_validation_uses_three_calls_and_says_so(fixtures_dir, tmp_path
     assert "validation was skipped" in (tmp_path / "synthetic_visit.md").read_text(encoding="utf-8")
 
 
+def test_speakers_are_worked_out_by_code_and_shown_to_the_validator(run):
+    llm, _, sidecar = run
+    cough = next(f for f in sidecar["facts"] if f["id"] == "F1")
+    assert cough["speaker"] == "patient"
+    assert 'Source quote: "[patient] I\'ve had a cough for three days"' in llm.calls[-1][1]
+    assert "could not be determined" not in run[1]
+
+
 def test_extraction_sees_role_labels(run):
     llm, _, _ = run
     extraction_input = llm.calls[1][1]
-    assert "U2 [patient] Patient: I've had a cough" in extraction_input
+    assert "U2 Patient: [patient] I've had a cough" in extraction_input
 
 
 @pytest.mark.parametrize("failing", [Preparation, Extraction])

@@ -7,6 +7,9 @@ knowledge.
 - unsupported: the claim adds or strengthens something the quotes do not show.
 - contradicted: the quotes say otherwise.
 
+Quotes carry a [role] tag before each speaker's words. A role of unclear means the speaker could
+not be determined.
+
 Check in particular:
 - negation: a denied or negative finding must not be recorded as present, or the reverse;
 - who it is about: a relative's condition must not be attributed to the patient, and a clinician's

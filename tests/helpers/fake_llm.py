@@ -13,7 +13,7 @@ from scribe.schemas import (
     Narrative,
     Preparation,
     Sentence,
-    SpeakerLabel,
+    TurnMarker,
     Verdict,
     Verdicts,
 )
@@ -44,7 +44,6 @@ def fact(text, quote, ids, category="symptom", assertion="present", section="S",
         "category": category,
         "text": text,
         "assertion": assertion,
-        "speaker": "patient",
         "utterance_ids": ids,
         "quote": quote,
         "sensitive": False,
@@ -76,10 +75,22 @@ def visit_responses() -> dict:
     """A faithful run over tests/fixtures/synthetic_visit.txt, plus deliberate errors:
     an invented vital (F7, caught by code), a flipped negation (F8, caught by the validator),
     a sentence adding a side (validator) and one citing a safety-critical fact (code)."""
-    roles = ["clinician", "patient", "clinician", "patient", "clinician", "patient"]
-    roles += ["patient", "clinician", "clinician"]
+    openings = [
+        ("Hi, I'm", "clinician"),
+        ("I've had", "patient"),
+        ("Any fever", "clinician"),
+        ("No fever", "patient"),
+        ("Do you", "clinician"),
+        ("Yes, penicellin", "patient"),
+        ("My grandma", "patient"),
+        ("Your left", "clinician"),
+        ("We will", "clinician"),
+    ]
     preparation = Preparation(
-        speakers=[SpeakerLabel(id=i, role=r) for i, r in enumerate(roles, start=1)],
+        turns=[
+            TurnMarker(utterance_id=i, starts_with=start, role=role)
+            for i, (start, role) in enumerate(openings, start=1)
+        ],
         encounters=[
             encounter(
                 1,

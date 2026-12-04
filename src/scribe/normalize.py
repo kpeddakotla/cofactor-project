@@ -2,7 +2,7 @@
 
 import re
 
-from scribe.schemas import Utterance
+from scribe.schemas import Turn, Utterance
 
 # "Dr. Back:", "PATIENT:", "[Interviewer]:" -- at most three words before the colon.
 SPEAKER = re.compile(r"^\[?((?:[A-Z][A-Za-z.']*)(?: [A-Z][A-Za-z.']*){0,2})\]?:\s*(.*)$")
@@ -50,10 +50,27 @@ def normalize(raw: str) -> list[Utterance]:
     return [Utterance(id=i, speaker=s, text=t) for i, (s, t) in enumerate(pieces, start=1)]
 
 
+def turn_pieces(u: Utterance, start: int = 0, end: int | None = None) -> list[tuple[str, str]]:
+    """(role, original text) for each speaker turn overlapping u.text[start:end]."""
+    end = len(u.text) if end is None else end
+    turns = u.turns or [Turn(start=0, role="unclear")]
+    pieces = []
+    for index, turn in enumerate(turns):
+        stop = turns[index + 1].start if index + 1 < len(turns) else len(u.text)
+        piece = u.text[max(start, turn.start) : min(end, stop)].strip()
+        if piece:
+            pieces.append((turn.role, piece))
+    return pieces
+
+
+def tagged(pieces: list[tuple[str, str]]) -> str:
+    return " ".join(f"[{role}] {text}" for role, text in pieces)
+
+
 def render_transcript(utterances: list[Utterance], with_roles: bool = False) -> str:
     lines = []
     for u in utterances:
-        role = f"[{u.role}] " if with_roles else ""
         label = f"{u.speaker}: " if u.speaker else ""
-        lines.append(f"U{u.id} {role}{label}{u.text}")
+        body = tagged(turn_pieces(u)) if with_roles else u.text
+        lines.append(f"U{u.id} {label}{body}")
     return "\n".join(lines)

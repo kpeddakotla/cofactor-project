@@ -5,10 +5,17 @@ speakers wrongly, and contains speech-to-text errors.
 You never rewrite the transcript. You only label it; software applies your labels to the original
 text and checks them.
 
-1. speakers: for every utterance id, the role of whoever is speaking: patient, clinician (doctor,
-   student, examiner, nurse), relative, other, or unclear. Infer it from the content; existing labels
-   can be wrong (a patient may be labelled "Student"). If one line holds several speakers, choose
-   the main one. Bracketed notes such as [Complies] describe the person they refer to.
+1. turns: mark where each speaker starts talking. A line often holds more than one person, for
+   example a question and its answer, or a statement and the reaction to it, with no punctuation
+   between them. For every line, give one marker for its opening words and one more at each point
+   where the speaker changes, in order. Each marker has:
+   - utterance_id
+   - starts_with: the first three to five words of that turn, copied exactly as written (fewer if
+     the turn is shorter). Do not include the U-id or any speaker label.
+   - role: patient, clinician (doctor, student, examiner, nurse), relative, other, or unclear.
+   Use the whole conversation to decide. Existing labels can be wrong (a patient may be labelled
+   "Student"). When you cannot tell who is speaking, say unclear instead of guessing. Bracketed
+   notes such as [Complies] belong to the person they describe.
 
 2. encounters: a file may contain one encounter or several unrelated ones recorded back to back. A
    new encounter usually starts when a different patient is greeted or a new introduction and chief

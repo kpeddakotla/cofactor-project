@@ -58,8 +58,8 @@ Four LLM phases per transcript file (three with `--no-validate`), with code chec
 | Step | Who | What | Code |
 |---|---|---|---|
 | Normalize | code | number utterances, keep the original text unchanged | `normalize.py` |
-| **1. Prepare** | LLM | speaker role per line, encounter split and header fields, suspected mis-transcriptions (labels only, no rewriting) | `stages.py` |
-| Check labels | code | apply roles, validate the split, drop flags whose word is not in the line | `stages.py` |
+| **1. Prepare** | LLM | where each speaker turn starts (a line can hold several), encounter split and header fields, suspected mis-transcriptions (labels only, no rewriting) | `stages.py` |
+| Check labels | code | apply turns (text unchanged), validate the split, drop flags whose word is not in the line | `stages.py` |
 | **2. Extract** | LLM | facts with exact quotes, per encounter | `stages.py` |
 | Ground facts | code | exact quote in its own lines, numbers match | `grounding.py` |
 | **3. Write** | LLM | narrative S/O/A from verified facts only, citing them | `stages.py` |
@@ -75,6 +75,7 @@ Four LLM phases per transcript file (three with `--no-validate`), with code chec
 - [ADR 0005: Two LLM calls per file](docs/decisions/0005-two-llm-calls.md) (superseded)
 - [ADR 0006: Prepare, extract, write, validate](docs/decisions/0006-four-phase-pipeline.md)
 - [ADR 0007: Generic grounding: structural checks in code, meaning checks by the validator](docs/decisions/0007-generic-grounding.md)
+- [ADR 0008: Speaker turns within a line](docs/decisions/0008-speaker-turns.md)
 
 ## What's better done without an LLM
 - **Normalization and checking the prepare labels:** deterministic, and a bad split must never silently lose text.
@@ -88,7 +89,7 @@ Prompts are plain files in [prompts/](prompts/), one per LLM phase: [prepare](pr
 - asks for schema-validated structured output, so there is no free-text parsing;
 - allows "nothing documented" as an answer instead of rewarding filled-in sections.
 
-The prepare prompt returns labels only and never rewritten text. The write prompt refers to "the patient" unless the transcript itself gives a title, so gender is never guessed from a name. Effort is low for preparing and validating, medium for extracting and writing.
+The prepare prompt returns labels only and never rewritten text. The write prompt refers to "the patient" unless the transcript itself gives a title, so gender is never guessed from a name. Effort is low for validating and medium for the other phases.
 
 ## Data findings
 - 9 transcripts were provided (no `encounter_8`).
@@ -119,7 +120,7 @@ GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs lint and the offline te
 - Meaning errors (negation, attribution, side, drug) are caught only by the validator, a smaller model; with `--no-validate` only quote, number and structure checks run.
 - Allergy-versus-treatment conflicts depend on the extract phase noticing them; a terminology service such as RxNorm would make drug-class checks deterministic.
 - ICD-10 codes are model suggestions and are not validated against a code set.
-- Speaker attribution in unlabelled transcripts is inferred by the model.
+- Speaker turns in unlabelled transcripts are inferred by the model; unmarked text is flagged as unclear, but a wrongly placed boundary may not be noticed. Audio-based speaker separation would be better.
 - The Ollama backend is for development only; its notes are not representative of Claude's.
 - The validator runs on Haiku for cost; it is a weaker reader than the main model.
 - The pipeline has not yet been run against the live API, so prompts are untuned.

@@ -5,7 +5,8 @@ what its quote says (negation, who it is about, side, drug) is judged by the val
 import re
 from collections import Counter
 
-from scribe.schemas import CODE_RENDERED, Fact, Rejection, Sentence, Utterance
+from scribe.normalize import tagged, turn_pieces
+from scribe.schemas import CODE_RENDERED, ExtractedFact, Fact, Rejection, Sentence, Utterance
 
 # Spelled-out numbers, so "three days" in a quote supports "3 days" in a fact.
 _SMALL = """zero one two three four five six seven eight nine ten eleven twelve thirteen
@@ -16,9 +17,27 @@ NUMBER_WORDS = {w: str(i) for i, w in enumerate(_SMALL)} | {
 }
 
 
+WORD = re.compile(r"\d+(?:\.\d+)?|[a-z]+(?:'[a-z]+)?")
+# The model is shown "[patient]"-style tags and may copy one into a quote.
+ROLE_TAG = re.compile(r"\[(?:patient|clinician|relative|other|unclear)\]")
+
+
+def word_spans(text: str) -> list[tuple[str, int, int]]:
+    """(word, start, end) for every word, with offsets into the original text."""
+    lowered = text.lower().replace("’", "'")
+    return [(m.group(), m.start(), m.end()) for m in WORD.finditer(lowered)]
+
+
 def words(text: str) -> list[str]:
-    text = text.lower().replace("’", "'")
-    return re.findall(r"\d+(?:\.\d+)?|[a-z]+(?:'[a-z]+)?", text)
+    return [word for word, _, _ in word_spans(text)]
+
+
+def find_words(haystack: list[str], needle: list[str], begin: int = 0) -> int:
+    """Index of the first occurrence of needle in haystack at or after begin, else -1."""
+    for i in range(begin, len(haystack) - len(needle) + 1):
+        if needle and haystack[i : i + len(needle)] == needle:
+            return i
+    return -1
 
 
 def canon(text: str) -> str:
@@ -37,7 +56,22 @@ def quote_found(quote: str, utterances: list[Utterance], ids: list[int]) -> bool
     return canon(quote) in canon(span)
 
 
-def check_fact(fact: Fact, utterances: list[Utterance]) -> str | None:
+def attribute(quote: str, utterances: list[Utterance], ids: list[int]) -> tuple[str, str]:
+    """Who said a (found) quote, from the speaker turns: ("clinician then patient", tagged text)."""
+    span = [u for u in utterances if min(ids) <= u.id <= max(ids)]
+    positions = [(u, start, end, word) for u in span for word, start, end in word_spans(u.text)]
+    needle = words(quote)
+    first = find_words([p[3] for p in positions], needle)
+    matched = positions[first : first + len(needle)]
+    pieces = []
+    for u in span:
+        if offsets := [(start, end) for owner, start, end, _ in matched if owner.id == u.id]:
+            pieces += turn_pieces(u, offsets[0][0], offsets[-1][1])
+    roles = [role for i, (role, _) in enumerate(pieces) if i == 0 or role != pieces[i - 1][0]]
+    return " then ".join(roles) or "unclear", tagged(pieces)
+
+
+def check_fact(fact: ExtractedFact, utterances: list[Utterance]) -> str | None:
     """Return why a fact is rejected, or None if it passes."""
     if not quote_found(fact.quote, utterances, fact.utterance_ids):
         return "quote not found in the cited utterances"
@@ -66,19 +100,22 @@ def check_sentence(sentence: Sentence, facts: dict[str, Fact]) -> str | None:
 
 
 def ground_facts(
-    facts: list[Fact], utterances: list[Utterance]
+    facts: list[ExtractedFact], utterances: list[Utterance]
 ) -> tuple[list[Fact], list[Rejection]]:
-    """Grounding step 1: every extracted fact against the transcript lines of its encounter."""
+    """Grounding step 1: every extracted fact against the transcript lines of its encounter.
+    Facts that pass are given their speaker from the turns."""
     ids = Counter(f.id for f in facts)
     kept, rejections = [], []
-    for fact in facts:
+    for raw in facts:
+        fact = raw.model_copy(update={"quote": ROLE_TAG.sub("", raw.quote).strip()})
         reason = "duplicate fact id" if ids[fact.id] > 1 else check_fact(fact, utterances)
         if reason:
             rejections.append(
                 Rejection(item=fact.text, reason=reason, stage="facts", category=fact.category)
             )
-        else:
-            kept.append(fact)
+            continue
+        speaker, tagged_quote = attribute(fact.quote, utterances, fact.utterance_ids)
+        kept.append(Fact(**fact.model_dump() | {"speaker": speaker, "tagged_quote": tagged_quote}))
     return kept, rejections
 
 

@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-12-04
 - **Supersedes:** [ADR 0005](0005-two-llm-calls.md)
+- **Amended by:** [ADR 0008](0008-speaker-turns.md): prepare marks speaker turns within lines, at medium effort
 
 ## Context
 ADR 0005 combined splitting, extraction and writing in a single call. That saved calls, but it had two costs:

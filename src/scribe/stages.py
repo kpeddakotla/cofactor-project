@@ -1,19 +1,22 @@
 """The LLM phases: prepare -> extract -> write -> validate. Code checks each one's output."""
 
 from scribe.config import PROMPTS_DIR, Settings
-from scribe.grounding import canon
+from scribe.grounding import canon, find_words, word_spans, words
 from scribe.llm import LLM
 from scribe.normalize import render_transcript
 from scribe.schemas import (
     CODE_RENDERED,
     AsrFlag,
     Encounter,
+    ExtractedFact,
     Extraction,
     Fact,
     Narrative,
     Preparation,
     Rejection,
     Sentence,
+    Turn,
+    TurnMarker,
     Utterance,
     Verdicts,
 )
@@ -38,19 +41,44 @@ def _prompt(name: str) -> str:
 # --- Phase 1: prepare ---
 def prepare(llm: LLM, settings: Settings, utterances: list[Utterance]) -> Preparation:
     result = llm.parse(
-        _prompt("prepare"), render_transcript(utterances), Preparation, settings.model, "low"
+        _prompt("prepare"), render_transcript(utterances), Preparation, settings.model, "medium"
     )
     if not result.encounters:
         raise ValueError("the model returned no encounters")
     return result
 
 
+def locate_turns(text: str, markers: list[TurnMarker]) -> list[Turn]:
+    """Turn the model's markers into offsets. If any marker is not in the line, in order,
+    the whole line is left unclear rather than guessed."""
+    spans = word_spans(text)
+    line = [word for word, _, _ in spans]
+    turns, begin = [], 0
+    for marker in markers:
+        index = find_words(line, words(marker.starts_with), begin)
+        if index < 0:
+            return []
+        start = spans[index][1] if index else 0
+        while start and not text[start - 1].isspace():  # keep a leading "[" or quote mark
+            start -= 1
+        turns.append(Turn(start=start, role=marker.role))
+        begin = index + 1
+    if turns and turns[0].start > 0:  # words before the first marker have no known speaker
+        turns.insert(0, Turn(start=0, role="unclear"))
+    return turns
+
+
 def apply_preparation(
     prep: Preparation, utterances: list[Utterance]
 ) -> tuple[list[Utterance], list[AsrFlag], list[str]]:
-    """Attach roles to the unchanged text and keep only ASR flags whose word really occurs."""
-    roles = {s.id: s.role for s in prep.speakers}
-    labelled = [u.model_copy(update={"role": roles.get(u.id, "unclear")}) for u in utterances]
+    """Attach speaker turns to the unchanged text; keep only ASR flags whose word occurs."""
+    markers: dict[int, list[TurnMarker]] = {}
+    for marker in prep.turns:
+        markers.setdefault(marker.utterance_id, []).append(marker)
+    labelled = [
+        u.model_copy(update={"turns": locate_turns(u.text, markers.get(u.id, []))})
+        for u in utterances
+    ]
     by_id = {u.id: u for u in utterances}
     flags = [
         f
@@ -85,7 +113,7 @@ def extract(
     scopes: list[list[Utterance]],
     encounters: list[Encounter],
     flags: list[AsrFlag],
-) -> list[tuple[list[Fact], list[str]]]:
+) -> list[tuple[list[ExtractedFact], list[str]]]:
     """One call for the file; each encounter is a separate, numbered section of the input."""
     blocks = []
     for index, (encounter, scope) in enumerate(zip(encounters, scopes, strict=True)):
@@ -102,7 +130,7 @@ def extract(
     )
 
     # Results are matched by index; anything the model mislabels is ignored, not guessed at.
-    per_encounter: list[tuple[list[Fact], list[str]]] = [([], []) for _ in encounters]
+    per_encounter: list[tuple[list[ExtractedFact], list[str]]] = [([], []) for _ in encounters]
     for item in result.encounters:
         if 0 <= item.encounter_index < len(encounters):
             per_encounter[item.encounter_index] = (item.facts, item.contradictions)
@@ -118,7 +146,8 @@ def write(
     blocks = []
     for index, (encounter, encounter_facts) in enumerate(zip(encounters, facts, strict=True)):
         lines = [
-            f'{f.id} [{f.section}/{f.category}/{f.assertion}/{f.speaker}] {f.text} | "{f.quote}"'
+            f"{f.id} [{f.section}/{f.category}/{f.assertion}] {f.text} | "
+            f'"{f.tagged_quote or f.quote}"'
             for f in encounter_facts
             if f.category not in CODE_RENDERED
         ]
@@ -158,12 +187,12 @@ def validate(
         for f in facts:
             items.append(
                 f"Item {len(items)} (fact)\nClaim: {f.text}\n"
-                f"Recorded as: {ASSERTION_MEANING[f.assertion]}; said by {f.speaker}\n"
-                f'Source quote: "{f.quote}"{_asr_note([f])}'
+                f"Recorded as: {ASSERTION_MEANING[f.assertion]}\n"
+                f'Source quote: "{f.tagged_quote or f.quote}"{_asr_note([f])}'
             )
         for sentence in sentences:
             cited = [by_id[i] for i in sentence.fact_ids]
-            quotes = " / ".join(f'"{f.quote}"' for f in cited)
+            quotes = " / ".join(f'"{f.tagged_quote or f.quote}"' for f in cited)
             items.append(
                 f"Item {len(items)} (sentence)\nClaim: {sentence.text}\n"
                 f"Source quotes: {quotes}{_asr_note(cited)}"

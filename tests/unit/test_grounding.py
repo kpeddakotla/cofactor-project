@@ -5,7 +5,7 @@ import pytest
 
 from scribe.grounding import check_fact, check_sentence, ground_facts, ground_sentences, quote_found
 from scribe.normalize import normalize
-from scribe.schemas import Extraction
+from scribe.schemas import Extraction, Turn, Utterance
 from tests.helpers.fake_llm import fact, sentence, visit_responses
 
 
@@ -56,6 +56,35 @@ def test_sentences_citing_rejected_facts_are_dropped(utterances):
         [sentence("Temperature was 101.", ["F1"]), sentence("Cough.", ["F2"])], facts
     )
     assert [s.text for s in kept] == ["Cough."]
+
+
+def _mixed_line():
+    text = "any nausea no i feel fine"
+    turns = [Turn(start=0, role="clinician"), Turn(start=text.index("no i"), role="patient")]
+    return [Utterance(id=1, text=text, turns=turns)]
+
+
+@pytest.mark.parametrize(
+    ("quote", "speaker", "excerpt"),
+    [
+        ("i feel fine", "patient", "[patient] i feel fine"),
+        ("any nausea", "clinician", "[clinician] any nausea"),
+        ("any nausea no", "clinician then patient", "[clinician] any nausea [patient] no"),
+    ],
+)
+def test_speaker_of_a_quote_comes_from_the_turns(quote, speaker, excerpt):
+    [kept], _ = ground_facts([fact("x", quote, [1])], _mixed_line())
+    assert (kept.speaker, kept.tagged_quote) == (speaker, excerpt)
+
+
+def test_unlabelled_text_has_an_unclear_speaker(utterances):
+    [kept], _ = ground_facts([fact("Cough.", "a cough", [2])], utterances)
+    assert kept.speaker == "unclear"
+
+
+def test_role_tags_copied_into_a_quote_are_ignored():
+    [kept], _ = ground_facts([fact("x", "any nausea [patient] no", [1])], _mixed_line())
+    assert kept.quote == "any nausea  no" and kept.speaker == "clinician then patient"
 
 
 def test_quote_may_span_utterances_but_must_match_whole_words(utterances):

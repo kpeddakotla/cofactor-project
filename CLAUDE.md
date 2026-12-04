@@ -27,6 +27,7 @@ Why: docs/proposal.md. Plan: .claude/plans/2026-12-04-soap-pipeline.md. Requirem
 ## Project rules
 - Output notes must match the layout of the example SOAP note (ADR 0003). Extras go inside that structure.
 - LLM phases: prepare (labels only, never rewrites the transcript), extract, write (verified facts only), validate (optional, Haiku). Normalization, grounding, safety rules and rendering are code (ADR 0006).
+- Speaker turns: the LLM marks them, code applies them without editing text, and code derives who said each quote (ADR 0008).
 - Grounding must stay generic: no word lists tuned to these transcripts. Code checks quotes, numbers and structure; meaning goes to the validator (ADR 0007).
 - Never commit the assignment PDFs (they are confidential). The repo must stay private.
 - Tests must not hit the network. Use the FakeLLM fixture; real calls are marked `live`.

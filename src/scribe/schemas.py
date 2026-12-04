@@ -30,16 +30,22 @@ EncounterType = Literal[
 CODE_RENDERED: set[str] = {"medication", "allergy", "vital", "test_result", "plan"}
 
 
+class Turn(BaseModel):
+    start: int  # character offset in the utterance text where this speaker begins
+    role: Role
+
+
 class Utterance(BaseModel):
     id: int
     speaker: str = ""  # label as written in the transcript, possibly wrong or missing
     text: str  # never modified after normalization; all grounding checks run against it
-    role: Role = "unclear"  # assigned in the prepare phase
+    turns: list[Turn] = []  # speaker turns from the prepare phase; empty means unclear
 
 
 # --- Phase 1, prepare: labels keyed to line ids; the text itself is never rewritten ---
-class SpeakerLabel(BaseModel):
-    id: int
+class TurnMarker(BaseModel):
+    utterance_id: int
+    starts_with: str  # first few words of the turn, copied exactly
     role: Role
 
 
@@ -62,19 +68,18 @@ class Encounter(BaseModel):
 
 
 class Preparation(BaseModel):
-    speakers: list[SpeakerLabel]
+    turns: list[TurnMarker]
     encounters: list[Encounter]
     asr_flags: list[AsrFlag]
 
 
 # --- Phase 2, extract ---
-class Fact(BaseModel):
+class ExtractedFact(BaseModel):
     id: str  # unique within the encounter; sentences cite it
     section: Section
     category: Category
     text: str
     assertion: Assertion
-    speaker: str
     utterance_ids: list[int]
     quote: str
     sensitive: bool
@@ -83,9 +88,16 @@ class Fact(BaseModel):
     icd10: str  # only for impression facts, else ""
 
 
+class Fact(ExtractedFact):
+    """A fact after grounding. Who spoke is worked out by code from the turns, not claimed."""
+
+    speaker: str = "unclear"
+    tagged_quote: str = ""  # the quote with a [role] tag before each speaker's words
+
+
 class EncounterFacts(BaseModel):
     encounter_index: int
-    facts: list[Fact]
+    facts: list[ExtractedFact]
     contradictions: list[str]
 
 

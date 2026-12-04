@@ -3,8 +3,8 @@
 ```mermaid
 flowchart TD
     T[transcript .txt] --> N[Normalize: number utterances, text never changed afterwards]
-    N --> P1["1. Prepare (LLM, low effort)<br/>roles per line, encounter split, header fields, ASR flags"]
-    P1 --> C1[Code: apply roles, validate split, drop flags not found in their line]
+    N --> P1["1. Prepare (LLM)<br/>speaker turns, encounter split, header fields, ASR flags"]
+    P1 --> C1[Code: apply speaker turns, validate split, drop flags not found in their line]
     C1 --> P2["2. Extract (LLM)<br/>facts with exact quotes, one block per encounter"]
     P2 --> G1[Code: ground facts against the encounter's own lines]
     G1 --> P3["3. Write (LLM)<br/>narrative S/O/A from verified narrative facts only"]
