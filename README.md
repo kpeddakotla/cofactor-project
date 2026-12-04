@@ -36,9 +36,19 @@ python -m scribe run data/raw/transcripts
 |---|---|
 | `--out <dir>` | where notes are written (default `outputs/`) |
 | `--no-validate` | skip phase 4; 3 calls per file instead of 4, and each note says validation was skipped |
+| `--provider ollama` | use a local model instead of Claude; no key needed (see below) |
 | `--no-cache` | ignore cached responses and call the API again (use after editing a prompt only if you want fresh output for unchanged input; edited prompts already miss the cache) |
 
 Responses are cached in `.cache/llm/`, so rerunning the same input costs nothing and gives the same notes. Models can be changed in `.env` with `SCRIBE_MODEL` (default `claude-opus-5-5`) and `SCRIBE_VERIFY_MODEL` (default `claude-haiku-5-5`). The installed `scribe` command is the same as `python -m scribe`.
+
+### Without an API key: run a local model with Ollama
+For development only: local models are much weaker than Claude, so use this to exercise the pipeline, not to judge note quality.
+```
+winget install Ollama.Ollama        # or download from ollama.com; it then runs in the background
+ollama pull qwen3:8b                # about 5 GB, one time
+python -m scribe run data/raw/transcripts/encounter_3.txt --provider ollama
+```
+Notes go to `outputs-local/` (not committed), so they never mix with the real ones. To make Ollama the default, put `SCRIBE_PROVIDER=ollama` in `.env`; `SCRIBE_MODEL` picks another local model (a smaller one such as `qwen3:4b` is faster on a small GPU). Expect minutes per call on a laptop, and more facts rejected by the grounding checks.
 
 **What to look at in a note:** the header, narrative S/O/A, code-printed medications, allergies, vitals and Plan, and the numbered "Items to Verify Before Signing". The JSON's `rejections` list explains anything that was left out.
 
@@ -109,5 +119,6 @@ GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs lint and the offline te
 - Allergy conflict detection covers a few allergen families only.
 - ICD-10 codes are model suggestions and are not validated against a code set.
 - Speaker attribution in unlabelled transcripts is inferred by the model.
+- The Ollama backend is for development only; its notes are not representative of Claude's.
 - The validator runs on Haiku for cost; it is a weaker reader than the main model.
 - The pipeline has not yet been run against the live API, so prompts are untuned.

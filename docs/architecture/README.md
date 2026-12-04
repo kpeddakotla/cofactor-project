@@ -22,7 +22,7 @@ flowchart TD
 | `review.py` | "Items to Verify Before Signing", allergy-conflict check |
 | `render.py` | header and note in the example layout |
 | `pipeline.py` | wires the phases per file; one failing file does not stop the batch |
-| `llm.py` | Anthropic SDK wrapper: structured output, streaming, disk cache, usage totals |
+| `llm.py` | backends with structured output, shared disk cache and usage totals: Anthropic (real) and Ollama (local stand-in for development) |
 | `config.py` / `cli.py` | settings from `.env`; `python -m scribe run` |
 
 Calls per transcript file: 4 (3 with `--no-validate`). Each encounter is a separate block inside each call. Decisions: [ADR 0004](../decisions/0004-grounding-at-every-stage.md), [ADR 0006](../decisions/0006-four-phase-pipeline.md).

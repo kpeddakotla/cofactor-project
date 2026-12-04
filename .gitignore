@@ -36,3 +36,6 @@ data/processed/*
 # LLM response cache (reruns are free + deterministic; not committed)
 .cache/
 *.egg-info/
+
+# Notes from local Ollama runs (development only, never submitted)
+outputs-local/
