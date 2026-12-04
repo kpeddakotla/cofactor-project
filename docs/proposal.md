@@ -25,6 +25,7 @@ Clinicians spend much of their working day on documentation. Physicians spend ne
 | **Wrong attribution and negation** | Family history becomes patient history; "denies X" becomes "X" | "Grandma had brain cancer" |
 | **Wrong unit of work** | Several visits merged into one note; a non-clinical conversation forced into a clinical template | Encounters 1 and 5 |
 | **Privacy blind spots** | Confidential disclosures appear in notes the patient portal shows | An adolescent's alcohol use and sexual history in encounter 1 |
+| **Errors compound across LLM steps** | Each step trusts the last one's output, so a misreading early on becomes a confident falsehood in the final note | Any multi-step chain without per-step checks |
 | **Unmeasurable quality** | No way to say how often the note is right, or what it costs | — |
 
 ## 4. Our solution
@@ -53,6 +54,7 @@ Each note also comes with a JSON file linking every sentence to the transcript l
 | Wrong attribution and negation | Each fact records whether it is present, absent or family history, and who said it. The prose follows those labels |
 | Wrong unit of work | The split step separates visits and classifies each one. Non-clinical encounters are documented as what they actually are |
 | Privacy blind spots | Sensitive facts are tagged and flagged for possible restriction from the patient portal |
+| Errors compound across LLM steps | **The LLM proposes, code decides** ([ADR 0004](decisions/0004-grounding-at-every-stage.md)). Every LLM output is checked against the original transcript, not against the previous step: segmentation returns line numbers only; facts must match their quotes exactly, including numbers, drugs, side and negation; every sentence must stay within its cited facts; and an independent check on a different model confirms each sentence against its source quotes. Allergies, medications, doses, vitals and Plan items are filled in by code and never paraphrased by an LLM |
 | Unmeasurable quality | Grounding rate, critical-fact recall against hand-labelled checklists, a PDQI-9 rubric score, and cost and latency per note |
 
 ## 6. How it improves the process
