@@ -124,3 +124,10 @@ def test_redaction_is_on_whenever_text_leaves_the_machine(monkeypatch, provider,
     assert settings.redact is redacted
     if provider == "ollama":
         assert settings.verify_model == model
+
+
+def test_ollama_error_includes_the_servers_explanation(tmp_path):
+    body = io.BytesIO(b'{"error": "Add usage credits"}')
+    llm, _ = _ollama(tmp_path, urllib.error.HTTPError("u", 402, "pay", {}, body))
+    with pytest.raises(LLMError, match="needs usage credits or a plan.*Add usage credits"):
+        llm.parse("system", "user", Verdicts, "m:cloud", "low")

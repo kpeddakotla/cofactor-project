@@ -95,6 +95,14 @@ class AnthropicLLM(CachedLLM):
         return response.parsed_output
 
 
+def _server_message(error: urllib.error.HTTPError) -> str:
+    """The explanation Ollama sends with a failed request, if any."""
+    try:
+        return f" {json.loads(error.read())['error']}"
+    except (ValueError, KeyError, TypeError, OSError):
+        return ""
+
+
 class OllamaLLM(CachedLLM):
     """Local models through Ollama's native chat API, constrained to the JSON schema.
     Effort is ignored. Quality is well below Claude; use it to exercise the pipeline only."""
@@ -124,10 +132,12 @@ class OllamaLLM(CachedLLM):
         except urllib.error.HTTPError as error:
             hint = {
                 401: " Cloud models need an Ollama account. Run: ollama signin",
+                402: " This model needs usage credits or a plan on your Ollama account.",
                 403: " Your Ollama account may not have access to this model.",
                 404: f" Run: ollama pull {model}",
             }.get(error.code, "")
-            raise LLMError(f"Ollama returned HTTP {error.code}.{hint}") from error
+            detail = _server_message(error)
+            raise LLMError(f"Ollama returned HTTP {error.code}.{hint}{detail}") from error
         except urllib.error.URLError as error:
             raise LLMError(
                 f"Ollama is not reachable at {self.url}. Install it from ollama.com and start it."
