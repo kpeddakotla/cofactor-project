@@ -234,13 +234,13 @@ def validate(
             if not set(sentence.fact_ids) <= kept_ids:
                 reason = "cites a fact the validator rejected"
                 removed.append(Rejection(item=sentence.text, reason=reason, stage="verify"))
-            elif verdict and verdict.verdict == "contradicted":
-                removed.append(Rejection(item=sentence.text, reason=verdict.reason, stage="verify"))
+            elif verdict and verdict.verdict != "supported":
+                # Nothing unproven stays in the note body; the review list shows what was cut.
+                reason = f"{verdict.verdict}: {verdict.reason}"
+                removed.append(Rejection(item=sentence.text, reason=reason, stage="verify"))
             else:
                 kept_sentences.append(sentence)
                 if verdict is None:
                     doubts.append(f'Not checked by the validator: "{sentence.text}"')
-                elif verdict.verdict == "unsupported":
-                    doubts.append(f'Possibly unsupported: "{sentence.text}" ({verdict.reason})')
         results.append((kept_facts, kept_sentences, removed, doubts))
     return results

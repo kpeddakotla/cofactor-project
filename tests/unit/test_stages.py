@@ -162,8 +162,10 @@ def test_validate_checks_facts_and_sentences_in_one_call_on_the_small_model():
 
     assert [s.text for s in first[1]] == ["kept"]
     assert [r.item for r in first[2]] == ["wrong"]
-    assert [s.text for s in second[1]] == ["doubtful", "skipped"]
-    assert len(second[3]) == 2 and "Not checked" in second[3][1]
+    # Unsupported sentences leave the note too; unchecked ones stay and are flagged.
+    assert [s.text for s in second[1]] == ["skipped"]
+    assert [(r.item, r.reason) for r in second[2]] == [("doubtful", "unsupported: adds detail")]
+    assert len(second[3]) == 1 and "Not checked" in second[3][0]
     assert len(llm.calls) == 1 and llm.calls[0][2] == "small"
 
 

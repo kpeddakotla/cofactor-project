@@ -64,7 +64,7 @@ Four LLM phases per transcript file (three with `--no-validate`), with code chec
 | Ground facts | code | exact quote in its own lines, numbers match | `grounding.py` |
 | **3. Write** | LLM | narrative S/O/A from verified facts only, citing them | `stages.py` |
 | Ground sentences | code | cites real facts, no new numbers, never restates safety-critical facts | `grounding.py` |
-| **4. Validate** (optional) | smaller LLM (Haiku) | meaning of every fact and sentence vs its quotes: negation, who it is about, side, drug, dose | `stages.py` |
+| **4. Validate** (optional) | smaller LLM (Haiku) | meaning of every fact and sentence vs its quotes: negation, who it is about, side, drug, dose; unproven sentences are removed | `stages.py` |
 | Review and render | code | verify list, safety-critical fields, example-format note | `review.py`, `render.py` |
 
 ## Design decisions

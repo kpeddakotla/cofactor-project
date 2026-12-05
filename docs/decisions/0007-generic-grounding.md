@@ -26,6 +26,7 @@ Code keeps only checks that hold for any transcript, in any specialty:
 Every check on **meaning** moves to the validator: negation, who a statement is about, certainty, side, body part, drug, dose and timing. The validator now judges **facts as well as sentences**, each against only its own quotes. Each fact is sent with how it is recorded (for example "absent: denied or negative" or "about a relative, not the patient"), so a wrong label is caught as well as wrong text. It is still one call per file.
 - A **contradicted fact** is removed, along with every sentence citing it. A removed safety-critical fact is listed in "Items to Verify".
 - An **unsupported fact** is kept but flagged.
+- An **unsupported or contradicted sentence** is removed from the note body and listed for review. An experiment showed that flagging alone left an invented "examination was unremarkable" in the Objective section.
 
 Allergy-versus-treatment conflicts come from the extract phase, which is asked to report them as contradictions. They are shown to the clinician as flags and never change the note body.
 
