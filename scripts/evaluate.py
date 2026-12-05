@@ -28,7 +28,11 @@ def captured(gold_quote: str, fact_quotes: list[str]) -> bool:
 
 def recall(folder: Path) -> None:
     for gold_file in sorted(GOLD.glob("encounter_*.json")):
-        notes = list(folder.rglob(f"{gold_file.stem}.json"))
+        notes = [
+            p
+            for p in folder.rglob(f"{gold_file.stem}.json")
+            if '"facts"' in p.read_text(encoding="utf-8") and "answers" not in p.parts
+        ]
         if not notes:
             continue
         facts = json.loads(notes[0].read_text(encoding="utf-8"))["facts"]
