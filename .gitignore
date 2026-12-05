@@ -28,7 +28,6 @@ coverage/
 # Data (keep folders, ignore contents)
 data/raw/*
 !data/raw/transcripts/
-data/processed/*
 !data/**/.gitkeep
 # Never commit the assignment PDFs (marked confidential)
 *.pdf

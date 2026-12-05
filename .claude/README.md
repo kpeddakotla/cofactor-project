@@ -1,9 +1,6 @@
 # .claude
 
-Working area for AI-assisted development.
+Working notes from AI-assisted development.
 
-- `plans/`    – implementation plans, one file per task: `YYYY-MM-DD-<slug>.md`
-- `reports/`  – test runs, reviews, analysis results, benchmarks
-- `notes/`    – scratch notes, research, open questions
-- `agents/`   – custom subagent definitions
-- `commands/` – custom slash commands
+- `plans/`   - implementation plans (the original plan is historical; see docs/ for the current design)
+- `reports/` - test runs and reviews

@@ -11,7 +11,7 @@ Why: docs/proposal.md. Plan: .claude/plans/2026-12-04-soap-pipeline.md. Requirem
 - `scripts/` evaluation
 - `data/` raw transcripts (never edited) and gold lists
 - `outputs/` committed notes from the real model; `outputs-local/` and `experiments/` are ignored
-- `.claude/` plans, reports, notes
+- `.claude/` plans, reports
 
 ## Conventions
 - Write a plan in `.claude/plans/` before non-trivial work.
