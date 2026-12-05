@@ -20,7 +20,6 @@ def test_synthetic_visit_end_to_end(fixtures_dir, tmp_path):
     note = (tmp_path / "synthetic_visit.md").read_text(encoding="utf-8")
     for heading in ("**Subjective:**", "**Objective:**", "**Assessment:**", "**Plan:**"):
         assert heading in note
-    review = (tmp_path / "synthetic_visit_review.md").read_text(encoding="utf-8")
-    assert "Items to Verify Before Signing" in review
-    assert "penicellin" in review  # the raw mis-transcription is shown to the clinician
+    assert "Items to Verify Before Signing" in note
+    assert "penicellin" in note  # the raw mis-transcription is shown to the clinician
     assert llm.usage["calls"] == 4

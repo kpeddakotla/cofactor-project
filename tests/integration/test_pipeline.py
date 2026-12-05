@@ -21,12 +21,11 @@ def run(fixtures_dir, tmp_path):
     assert process_file(llm, SETTINGS, fixtures_dir / "synthetic_visit.txt", tmp_path) == []
     note = (tmp_path / "synthetic_visit.md").read_text(encoding="utf-8")
     sidecar = json.loads((tmp_path / "synthetic_visit.json").read_text(encoding="utf-8"))
-    review = (tmp_path / "synthetic_visit_review.md").read_text(encoding="utf-8")
-    return llm, note, sidecar, review
+    return llm, note, sidecar
 
 
 def test_note_follows_the_example_layout(run):
-    _, note, _, _ = run
+    _, note, _ = run
     headings = [
         "**Patient Full Name:** Sam Carter",
         "**Patient Date of Birth:** Not stated in transcript",
@@ -40,27 +39,31 @@ def test_note_follows_the_example_layout(run):
         "**Plan:**",
         "1. Start amoxicillin 500 mg twice a day.",
         "Clinician Signature:",
-        "synthetic_visit_review.md",
+        "Clinician: Dr. Rivera",
+        "**Items to Verify Before Signing:**",
     ]
     positions = [note.index(h) for h in headings]
     assert positions == sorted(positions)
 
 
 def test_invented_content_stays_out_of_the_note_body(run):
-    _, body, sidecar, _ = run
+    _, note, sidecar = run
+    body = note.split("**Items to Verify")[0]
     assert "101" not in body and "right ear" not in body and "Reports fever" not in body
     assert "No physical examination or vital signs" in body
     assert {r["stage"] for r in sidecar["rejections"]} == {"facts", "prose", "verify"}
 
 
-def test_review_page_is_separate_from_the_soap_note(run):
-    _, note, _, review = run
-    assert "Items to Verify" not in note and "Removed sentence" not in note
-    assert review.startswith("**Items to Verify Before Signing:**")
+def test_review_items_sit_below_the_clinician_line_in_one_file(run, tmp_path):
+    _, note, _ = run
+    soap, review = note.split("**Items to Verify Before Signing:**")
+    assert soap.rstrip().endswith("---") and "Clinician: Dr. Rivera" in soap
+    assert "Removed sentence" not in soap and "Removed sentence" in review
+    assert [p.name for p in tmp_path.glob("*.md")] == ["synthetic_visit.md"]
 
 
 def test_review_list_surfaces_safety_issues(run):
-    review = run[3]
+    review = run[1].split("**Items to Verify Before Signing:**")[1]
     assert "Possible conflict or contradiction: Amoxicillin is planned" in review
     assert 'heard "penicellin"' in review
     assert "sofa" not in review  # the prepare flag that was not in its line was dropped
@@ -68,7 +71,7 @@ def test_review_list_surfaces_safety_issues(run):
 
 
 def test_each_planted_error_is_caught_by_the_right_layer(run):
-    _, _, sidecar, _ = run
+    _, _, sidecar = run
     caught = {(r["stage"], r["item"]) for r in sidecar["rejections"]}
     assert ("facts", "Temperature 101.") in caught  # code: number not in quote
     assert ("prose", "The patient is allergic to penicillin.") in caught  # code: safety-critical
@@ -77,7 +80,7 @@ def test_each_planted_error_is_caught_by_the_right_layer(run):
 
 
 def test_four_llm_calls_per_file_in_phase_order(run):
-    llm, _, sidecar, _ = run
+    llm, _, sidecar = run
     assert [name for name, _, _ in llm.calls] == [
         "Preparation",
         "Extraction",
@@ -93,20 +96,20 @@ def test_skipping_validation_uses_three_calls_and_says_so(fixtures_dir, tmp_path
     settings = Settings(api_key="", model="m", verify_model="v", cache_dir=None, validate=False)
     assert process_file(llm, settings, fixtures_dir / "synthetic_visit.txt", tmp_path) == []
     assert len(llm.calls) == 3
-    review = (tmp_path / "synthetic_visit_review.md").read_text(encoding="utf-8")
-    assert "validation was skipped" in review
+    note = (tmp_path / "synthetic_visit.md").read_text(encoding="utf-8")
+    assert "validation was skipped" in note
 
 
 def test_speakers_are_worked_out_by_code_and_shown_to_the_validator(run):
-    llm, _, sidecar, _ = run
+    llm, _, sidecar = run
     cough = next(f for f in sidecar["facts"] if f["id"] == "F1")
     assert cough["speaker"] == "patient"
     assert 'Source quote: "[patient] I\'ve had a cough for three days"' in llm.calls[-1][1]
-    assert "could not be determined" not in run[3]
+    assert "could not be determined" not in run[1]
 
 
 def test_extraction_sees_role_labels(run):
-    llm, _, _, _ = run
+    llm, _, _ = run
     extraction_input = llm.calls[1][1]
     assert "U2 Patient: [patient] I've had a cough" in extraction_input
 

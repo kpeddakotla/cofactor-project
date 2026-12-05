@@ -88,8 +88,8 @@ def _section(note: Note, key: str, extra: list[str]) -> str:
     return "\n\n".join(blocks) or EMPTY[key]
 
 
-def render(note: Note, review_file: str = "") -> str:
-    """The SOAP note alone. Review items live on their own page (render_review)."""
+def render(note: Note) -> str:
+    """The SOAP note in the example layout, with the review items below the clinician line."""
     facts = note.facts
     subjective = [
         _fact_line("Medications", facts, ("medication",)),
@@ -114,21 +114,10 @@ def render(note: Note, review_file: str = "") -> str:
         "Clinician Signature: __________________________ Date: __________  ",
         f"Clinician: {note.header['Clinician']}",
         "",
-    ]
-    if review_file and note.verify_items:
-        # One pointer, so the review page cannot be overlooked at signing.
-        count = len(note.verify_items)
-        lines += [f"*Before signing, check {count} item(s) in [{review_file}]({review_file}).*", ""]
-    return "\n".join(lines)
-
-
-def render_review(note: Note, note_file: str) -> str:
-    name = note.header["Patient Full Name"]
-    lines = [
-        "**Items to Verify Before Signing:**",
+        # A rule keeps the review items visibly apart from the signed SOAP note.
+        "---",
         "",
-        f"Note: [{note_file}]({note_file})  ",
-        f"Patient: {name}",
+        "**Items to Verify Before Signing:**",
         "",
     ]
     lines += [f"{i}. {text}" for i, text in enumerate(note.verify_items, start=1)] or ["None."]

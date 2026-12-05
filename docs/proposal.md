@@ -38,7 +38,7 @@ A pipeline that produces a SOAP note in the exact layout of the example, plus th
    - allergy and medication safety rules
    - sensitive-content tagging
    - the action-item Plan list
-   - an "Items to Verify Before Signing" page that accompanies each note
+   - an "Items to Verify Before Signing" list below the signature
    - the final rendering in the example note's format
 
 Each note also comes with a JSON file linking every sentence to the transcript lines it came from. An evaluation tracks how many facts are backed by the transcript, how many critical facts are captured, and the cost and latency of each note.
