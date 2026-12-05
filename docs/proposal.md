@@ -41,12 +41,12 @@ A pipeline that produces a SOAP note in the exact layout of the example, plus th
    - an "Items to Verify Before Signing" list below the signature
    - the final rendering in the example note's format
 
-Each note also comes with a JSON file linking every sentence to the transcript lines it came from. An evaluation tracks how many facts are backed by the transcript, how many critical facts are captured, and the cost and latency of each note.
+Each note also comes with a JSON file linking every sentence to the transcript lines it came from. The JSON file records how many facts passed grounding, plus calls, tokens and time; a script scores how many hand-listed critical facts were captured.
 
 ## 5. How it addresses each drawback
 | Drawback | Mechanism |
 |---|---|
-| Fluent but unverifiable | Every fact carries a quote and line numbers, which code checks. The source of any sentence can be looked up in the JSON file (or the HTML viewer) |
+| Fluent but unverifiable | Every fact carries a quote and line numbers, which code checks. The source of any sentence can be looked up in the JSON file  |
 | Hallucination by template-filling | The note is written only from verified facts. Empty sections say "Not documented", never invented content |
 | Speech-to-text errors in safety-critical fields | Allergy and medication terms are never corrected silently. The raw text and the suggested term go in "Items to Verify" ("heard 'sofa' → likely sulfa") |
 | Dropped follow-ups | Action items are extracted as their own category and become the numbered Plan, with owner and timing |
@@ -54,7 +54,7 @@ Each note also comes with a JSON file linking every sentence to the transcript l
 | Wrong unit of work | The split step separates visits and classifies each one. Non-clinical encounters are documented as what they actually are |
 | Privacy blind spots | Sensitive facts are tagged and flagged for possible restriction from the patient portal |
 | Errors compound across LLM steps | **The LLM proposes, code decides** ([ADR 0004](decisions/0004-grounding-at-every-stage.md)). Every LLM output is checked against the original transcript, not against the previous step: the prepare phase returns labels keyed to line numbers and never rewrites the transcript; every quote must appear exactly in the transcript and every number must match; every sentence must cite real facts; the writer never sees the transcript; and an independent check on a smaller, different model confirms the meaning of every fact and sentence (negation, who it is about, side, drug) against its source quotes. No word lists are tuned to particular transcripts ([ADR 0007](decisions/0007-generic-grounding.md)). Allergies, medications, doses, vitals and Plan items are filled in by code and never paraphrased by an LLM |
-| Unmeasurable quality | Grounding rate, critical-fact recall against hand-labelled checklists, a PDQI-9 rubric score, and cost and latency per note |
+| Unmeasurable quality | Grounding rate, critical-fact recall against hand-written checklists, a validator test set, and calls, tokens and time per note. A PDQI-9 rubric score is planned, not built |
 
 ## 6. How it improves the process
 - **Before:** read a full note, reread the transcript to check it, and hope nothing important was misheard or missed.

@@ -69,6 +69,7 @@ Identifiers are replaced with placeholders **before** any text reaches the Claud
 ## Evaluation scripts
 ```
 python scripts/evaluate.py recall outputs              # must-capture statements found in the notes
+python scripts/evaluate.py extract encounter_3 --provider ollama   # extraction only: grounding and recall
 python scripts/evaluate.py validator                   # does the validation model reject known-wrong claims?
 python scripts/evaluate.py validator --provider ollama # the same on a local model
 ```
@@ -89,6 +90,9 @@ Four LLM phases per transcript file (three with `--no-validate`), with code chec
 | Ground sentences | code | cites real facts, no new numbers, never restates safety-critical facts | `grounding.py` |
 | **4. Validate** (optional) | smaller LLM (Haiku) | meaning of every fact and sentence vs its quotes: negation, who it is about, side, drug, dose; unproven sentences are removed | `stages.py` |
 | Review and render | code | verify list, safety-critical fields, example-format note | `review.py`, `render.py` |
+
+## Reading a note
+The note follows the example's layout. Below the clinician line, **Items to Verify Before Signing** lists what needs a human decision. `[verify]` and `[unverified]` mark content in place, and "item(s) could not be verified" in a section means something was left out rather than absent from the visit.
 
 ## Design decisions
 - [ADR 0001: Anthropic SDK with Pydantic schemas](docs/decisions/0001-llm-provider-and-sdk.md)
@@ -149,4 +153,5 @@ GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs lint and the offline te
 - The omission check is another model judgement; it can miss things too.
 - The Ollama backend is for development only; its notes are not representative of Claude's.
 - The validator runs on Haiku for cost; it is a weaker reader than the main model.
-- The pipeline has not yet been run against the live API, so prompts are untuned.
+- The pipeline has not yet been run against the live API, so prompts are untuned. Runs so far used hand-written stand-in responses or a small local model ([reports](.claude/reports/)).
+- A fact the writer skips is printed as a plain sentence from the fact, which reads less smoothly.

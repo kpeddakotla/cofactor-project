@@ -2,7 +2,7 @@
 
 | Folder | What | Network |
 |---|---|---|
-| `unit/` | one module at a time: normalization, grounding rules, phase input/output handling, API wrapper (SDK mocked) | no |
+| `unit/` | one module at a time: normalization, grounding rules, phase input/output handling, redaction, note layout and review list, model backends (mocked) | no |
 | `integration/` | the full pipeline on a synthetic transcript with a fake LLM that returns planted errors | no |
 | `e2e/` | `test_live.py`: the full pipeline against the real API, marker `live` | **yes** |
 | `fixtures/` | `synthetic_visit.txt`, an invented transcript (no real patient data) | |

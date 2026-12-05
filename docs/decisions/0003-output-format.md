@@ -16,7 +16,9 @@ We also want to surface review flags, action items and sensitive-content tags, w
 - **Header and sections:** a fixed code template reproduces the example's header fields and its Subjective / Objective / Assessment / Plan order. "Client" and "Therapist" become "Patient" and "Clinician".
 - **Plan:** the action items *are* the numbered Plan.
 - **Review flags:** an **"Items to Verify Before Signing"** numbered list at the bottom of the same file, **after** the signature and clinician lines and separated by a horizontal rule, so the SOAP note reads uninterrupted. Inline `[verify]` and `[unverified]` marks stay next to the content they qualify. (A separate review file was tried and dropped.)
-- **Diagnosis:** the Diagnosis line carries a suggested ICD-10 code, always labelled "suggested, verify".
+- **Diagnosis:** only named abnormal or suspected conditions, each with a suggested ICD-10 code labelled "suggested, verify" and at most one "Possible:" marker. Normal conclusions stay in the Assessment.
+- **Order within Subjective:** reason for visit and history of present illness, medications, allergies, family history, social history.
+- **Nothing verified disappears:** a narrative fact no sentence carries is printed from the fact itself, and a rejected medication, allergy, vital sign, test result, plan or assessment item is announced in the body as unverified.
 - **Citations:** these stay out of the prose and live in a JSON file alongside each note.
 
 ## Consequences

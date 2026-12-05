@@ -22,7 +22,7 @@ flowchart TD
 | `stages.py` | the four LLM phases and the checks on their direct output |
 | `grounding.py` | generic checks: exact quotes, numbers, citations (no vocabulary lists) |
 | `review.py` | "Items to Verify Before Signing" |
-| `render.py` | header and note in the example layout |
+| `render.py` | header and note in the example layout; prints verified facts no sentence carries |
 | `pipeline.py` | wires the phases per file; one failing file does not stop the batch |
 | `llm.py` | backends with structured output, shared disk cache and usage totals: Anthropic (real) and Ollama (local stand-in for development) |
 | `config.py` / `cli.py` | settings from `.env`; `python -m scribe run` |

@@ -6,9 +6,11 @@ Why: docs/proposal.md. Plan: .claude/plans/2026-12-04-soap-pipeline.md. Requirem
 ## Layout
 - `src/` application code
 - `tests/` unit / integration / e2e, shared `fixtures/` and `helpers/`
-- `docs/` architecture, decisions (ADRs), api, assignment (original prompt + requirements)
-- `scripts/` dev and utility scripts
-- `data/` raw (never edited) and processed inputs
+- `prompts/` one file per model phase
+- `docs/` proposal, architecture, decisions (ADRs), compliance, design (Sections 2-3), assignment checklist
+- `scripts/` evaluation
+- `data/` raw transcripts (never edited) and gold lists
+- `outputs/` committed notes from the real model; `outputs-local/` and `experiments/` are ignored
 - `.claude/` plans, reports, notes
 
 ## Conventions

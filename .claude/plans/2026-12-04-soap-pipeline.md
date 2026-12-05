@@ -1,3 +1,5 @@
+> **Historical.** This is the original plan. The current design is in docs/architecture/README.md and the ADRs.
+
 # Plan: Cofactor MLE take-home: transcript → SOAP pipeline + RAG/agentic design
 
 ## Context
