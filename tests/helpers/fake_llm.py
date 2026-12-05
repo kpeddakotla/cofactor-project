@@ -186,6 +186,8 @@ def fake_validator(wrong: tuple[str, ...] = ()):
     def judge(user: str) -> Verdicts:
         verdicts = []
         for block in user.split("\n\n"):
+            if not block.startswith("Item "):  # coverage sections
+                continue
             index = int(re.match(r"Item (\d+)", block).group(1))
             bad = any(w in block for w in wrong)
             verdict = "contradicted" if bad else "supported"

@@ -9,6 +9,7 @@ from scribe.schemas import (
     EncounterNarrative,
     Extraction,
     Narrative,
+    Omission,
     Preparation,
     TurnMarker,
     Utterance,
@@ -213,6 +214,24 @@ def test_validate_failure_flags_every_item():
     [(facts, kept, removed, doubts)] = stages.validate(llm, SETTINGS, [_grounded("a", "b")])
     assert len(facts) == 1 and len(kept) == 2 and removed == []
     assert len(doubts) == 3 and all("Not checked" in d for d in doubts)
+
+
+def test_omissions_are_flagged_only_when_their_quote_is_real():
+    verdicts = Verdicts(
+        verdicts=[],
+        missed=[
+            Omission(encounter_index=0, quote="two", summary="Asked about surgery."),
+            Omission(encounter_index=0, quote="never said", summary="Invented."),
+            Omission(encounter_index=4, quote="two", summary="Wrong encounter."),
+        ],
+    )
+    llm = FakeLLM({Verdicts: verdicts})
+    scope = normalize("A: one\nB: two")
+
+    [(_, _, _, doubts)] = stages.validate(llm, SETTINGS, [([], [])], [scope])
+
+    assert doubts == ['Possibly missed: Asked about surgery ("two")']
+    assert "=== Coverage check, encounter 0 ===" in llm.calls[0][1]
 
 
 def test_validate_can_be_switched_off():

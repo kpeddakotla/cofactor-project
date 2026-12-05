@@ -35,5 +35,6 @@ Types:
 - administrative: not a patient examination, for example a complaint or a relative's grievance
 
 3. asr_flags: words that look mis-transcribed, especially drug, allergen and medical terms. Give the
-   utterance id, the word exactly as it appears, and the likely intended word. Only flag words that
-   matter clinically.
+   utterance id, the word exactly as it appears, the likely intended word, and clinical: true only if
+   the error could change clinical meaning (a drug, allergen, body part, diagnosis, test, dose or
+   negation); false for ordinary words.

@@ -24,6 +24,8 @@ class Settings:
     validate: bool = True
     provider: str = "anthropic"
     ollama_host: str = "http://localhost:11434"
+    redact: bool = False  # replace PHI before text reaches the model
+    deidentified_output: bool = False  # keep the placeholders in the written notes
 
     @property
     def has_key(self) -> bool:
@@ -31,13 +33,21 @@ class Settings:
 
 
 def load_settings(
-    use_cache: bool = True, validate: bool = True, provider: str | None = None
+    use_cache: bool = True,
+    validate: bool = True,
+    provider: str | None = None,
+    redact: bool | None = None,
+    deidentified_output: bool = False,
 ) -> Settings:
     load_dotenv(ROOT / ".env")
     provider = provider or os.getenv("SCRIBE_PROVIDER") or "anthropic"
     if provider not in DEFAULT_MODELS:
         raise ValueError(f"unknown provider {provider!r}; use one of {sorted(DEFAULT_MODELS)}")
     model, verify_model = DEFAULT_MODELS[provider]
+    if redact is None:
+        # On whenever text leaves this machine, unless explicitly switched off.
+        default = "1" if provider == "anthropic" else "0"
+        redact = (os.getenv("SCRIBE_REDACT") or default) != "0"
     cache_dir = Path(os.getenv("SCRIBE_CACHE_DIR") or ROOT / ".cache" / "llm")
     return Settings(
         api_key=os.getenv("ANTHROPIC_API_KEY", ""),
@@ -47,4 +57,6 @@ def load_settings(
         validate=validate,
         provider=provider,
         ollama_host=os.getenv("OLLAMA_HOST") or "http://localhost:11434",
+        redact=redact or deidentified_output,
+        deidentified_output=deidentified_output,
     )

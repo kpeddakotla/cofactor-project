@@ -22,3 +22,9 @@ Quotes come from a speech-to-text transcript. Where an item lists a likely mis-t
 
 Return exactly one verdict for every item, with the item's index and a one-line reason. An item
 without a verdict is reported to the clinician as unchecked.
+
+After the items you may be given a coverage check per encounter: what was extracted, then the
+transcript. In `missed`, list clinically relevant statements that none of the extracted entries
+covers (symptoms, history, concerns or questions the patient raised, findings, instructions,
+follow-ups). Give the encounter_index, a quote copied exactly from the transcript without [role]
+tags, and a short summary. Ignore greetings and small talk. List nothing if nothing is missing.

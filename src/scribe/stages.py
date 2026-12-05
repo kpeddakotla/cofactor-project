@@ -1,7 +1,7 @@
 """The LLM phases: prepare -> extract -> write -> validate. Code checks each one's output."""
 
 from scribe.config import PROMPTS_DIR, Settings
-from scribe.grounding import canon, find_words, word_spans, words
+from scribe.grounding import ROLE_TAG, canon, find_words, word_spans, words
 from scribe.llm import LLM
 from scribe.normalize import render_transcript
 from scribe.schemas import (
@@ -34,8 +34,14 @@ ASSERTION_MEANING = {
 }
 
 
+REDACTION_NOTE = (
+    "\nTokens such as [NAME_A] or [DATE_B] stand for redacted identifiers. Treat each as that "
+    "name or value, and copy it exactly, brackets included.\n"
+)
+
+
 def _prompt(name: str) -> str:
-    return (PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8")
+    return (PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8") + REDACTION_NOTE
 
 
 # --- Phase 1: prepare ---
@@ -173,8 +179,18 @@ def _asr_note(facts: list[Fact]) -> str:
     return f"\nLikely mis-transcriptions: {'; '.join(notes)}" if notes else ""
 
 
+def _coverage(index: int, facts: list[Fact], scope: list[Utterance]) -> str:
+    claims = "\n".join(f"- {f.text}" for f in facts) or "- (nothing)"
+    transcript = render_transcript(scope, with_roles=True)
+    header = f"=== Coverage check, encounter {index} ==="
+    return f"{header}\nExtracted:\n{claims}\nTranscript:\n{transcript}"
+
+
 def validate(
-    llm: LLM, settings: Settings, encounters: list[tuple[list[Fact], list[Sentence]]]
+    llm: LLM,
+    settings: Settings,
+    encounters: list[tuple[list[Fact], list[Sentence]]],
+    scopes: list[list[Utterance]] | None = None,
 ) -> list[Checked]:
     """Independent meaning check of every fact and sentence against only its own quotes,
     in one call on a smaller model. Fails closed: an item without a verdict is flagged."""
@@ -198,18 +214,28 @@ def validate(
                 f"Source quotes: {quotes}{_asr_note(cited)}"
             )
 
-    verdicts = {}
-    if items:
+    # The same call also looks for clinically relevant statements nothing captured.
+    coverage = [
+        _coverage(i, facts, scope)
+        for i, ((facts, _), scope) in enumerate(zip(encounters, scopes or [], strict=False))
+    ]
+    verdicts, missed = {}, []
+    if items or coverage:
         try:
             result = llm.parse(
-                _prompt("validate"), "\n\n".join(items), Verdicts, settings.verify_model, "low"
+                _prompt("validate"),
+                "\n\n".join(items + coverage),
+                Verdicts,
+                settings.verify_model,
+                "low",
             )
             verdicts = {v.index: v for v in result.verdicts}
+            missed = result.missed
         except Exception as error:
             print(f"warning: validation failed, items left unchecked: {error}")
 
     results, index = [], 0
-    for facts, sentences in encounters:
+    for number, (facts, sentences) in enumerate(encounters):
         kept_facts, kept_sentences, removed, doubts = [], [], [], []
         for f in facts:
             verdict = verdicts.get(index)
@@ -221,7 +247,8 @@ def validate(
                     )
                 )
                 continue
-            kept_facts.append(f)
+            confirmed = verdict is not None and verdict.verdict == "supported"
+            kept_facts.append(f.model_copy(update={"unverified": not confirmed}))
             if verdict is None:
                 doubts.append(f'Not checked by the validator ({f.category}): "{f.text}"')
             elif verdict.verdict == "unsupported":
@@ -242,5 +269,12 @@ def validate(
                 kept_sentences.append(sentence)
                 if verdict is None:
                     doubts.append(f'Not checked by the validator: "{sentence.text}"')
+        if scopes:
+            transcript = canon(" ".join(u.text for u in scopes[number]))
+            for m in missed:
+                quote = ROLE_TAG.sub("", m.quote)
+                # Only shown if the quote really is in this encounter; never added to the note.
+                if m.encounter_index == number and words(quote) and canon(quote) in transcript:
+                    doubts.append(f'Possibly missed: {m.summary.rstrip(".")} ("{quote.strip()}")')
         results.append((kept_facts, kept_sentences, removed, doubts))
     return results

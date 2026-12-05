@@ -53,6 +53,7 @@ class AsrFlag(BaseModel):
     utterance_id: int
     heard: str  # exactly as transcribed
     suggested: str
+    clinical: bool = True  # could it change clinical meaning?
 
 
 class Encounter(BaseModel):
@@ -93,6 +94,7 @@ class Fact(ExtractedFact):
 
     speaker: str = "unclear"
     tagged_quote: str = ""  # the quote with a [role] tag before each speaker's words
+    unverified: bool = False  # the validator did not confirm it; marked in the note
 
 
 class EncounterFacts(BaseModel):
@@ -128,8 +130,15 @@ class Verdict(BaseModel):
     reason: str
 
 
+class Omission(BaseModel):
+    encounter_index: int
+    quote: str  # copied from the transcript; checked by code before it is shown
+    summary: str
+
+
 class Verdicts(BaseModel):
     verdicts: list[Verdict]
+    missed: list[Omission] = []
 
 
 # --- Results ---

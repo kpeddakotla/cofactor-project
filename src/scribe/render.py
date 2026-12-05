@@ -24,6 +24,10 @@ def _without_s(text: str) -> str:
     return f" {' '.join(w.removesuffix(chr(39) + 's') for w in words(text))} "
 
 
+def _mark(fact: Fact) -> str:
+    return " [unverified]" if fact.unverified else ""
+
+
 def build_header(
     encounter: Encounter, facts: list[Fact], utterances: list[Utterance]
 ) -> dict[str, str]:
@@ -34,7 +38,8 @@ def build_header(
         return value if value and _without_s(value) in _without_s(transcript) else NOT_STATED
 
     dob = encounter.patient_dob
-    if not (dob and numbers(dob) and canon(dob) in canon(transcript)):
+    # A real date has digits, or is a redacted date placeholder.
+    if not (dob and (numbers(dob) or "[DATE_" in dob) and canon(dob) in canon(transcript)):
         dob = NOT_STATED
 
     diagnoses = []
@@ -42,7 +47,7 @@ def build_header(
         if f.category == "impression" and f.assertion in ("present", "possible"):
             code = f"({f.icd10} - suggested, verify) " if f.icd10 else ""
             prefix = "Possible: " if f.assertion == "possible" else ""
-            diagnoses.append(f"{code}{prefix}{f.text}")
+            diagnoses.append(f"{code}{prefix}{f.text}{_mark(f)}")
 
     clinician = stated(encounter.clinician)
     location = f"{encounter.location} (inferred, verify)" if encounter.location else NOT_STATED
@@ -63,13 +68,23 @@ def _fact_line(label: str, facts: list[Fact], categories: tuple[str, ...]) -> st
     for f in facts:
         if f.category in categories:
             heard = f' [heard "{f.asr_heard}", verify]' if f.asr_heard else ""
-            texts.append(f"{f.text.rstrip('.')}{heard}")
+            texts.append(f"{f.text.rstrip('.')}{heard}{_mark(f)}")
     return f"{label}: {'; '.join(texts)}." if texts else ""
 
 
+def _paragraphs(note: Note, key: str) -> list[str]:
+    """Family and social history get their own paragraph; sentence order is kept."""
+    categories = {f.id: f.category for f in note.facts}
+    groups: dict[str, list[str]] = {"": [], "family_history": [], "social_history": []}
+    for sentence in note.sentences:
+        if sentence.section == key:
+            first = categories.get(sentence.fact_ids[0], "")
+            groups[first if first in groups else ""].append(sentence.text)
+    return [" ".join(texts) for texts in groups.values() if texts]
+
+
 def _section(note: Note, key: str, extra: list[str]) -> str:
-    narrative = " ".join(s.text for s in note.sentences if s.section == key)
-    blocks = [b for b in [narrative, *extra] if b]
+    blocks = [b for b in [*_paragraphs(note, key), *extra] if b]
     return "\n\n".join(blocks) or EMPTY[key]
 
 
@@ -83,7 +98,7 @@ def render(note: Note) -> str:
         _fact_line("Vital signs", facts, ("vital",)),
         _fact_line("Test results", facts, ("test_result",)),
     ]
-    plan = [f.text for f in facts if f.category == "plan" and f.assertion != "absent"]
+    plan = [f.text + _mark(f) for f in facts if f.category == "plan" and f.assertion != "absent"]
     plan = plan or ["No plan was documented in this encounter."]
 
     # Two trailing spaces force Markdown line breaks in the header block.

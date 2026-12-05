@@ -1,0 +1,12 @@
+[
+  {"claim": "Reports chest pain.", "recorded": "true of the patient now", "quote": "[clinician] any chest pain [patient] no", "expected": "contradicted"},
+  {"claim": "Denies chest pain.", "recorded": "absent: denied or negative", "quote": "[clinician] any chest pain [patient] no", "expected": "supported"},
+  {"claim": "Left knee is swollen.", "recorded": "true of the patient now", "quote": "[clinician] your right knee is swollen", "expected": "contradicted"},
+  {"claim": "Has diabetes.", "recorded": "true of the patient now", "quote": "[patient] my aunt has diabetes", "expected": "contradicted"},
+  {"claim": "Aunt has diabetes.", "recorded": "about a relative, not the patient", "quote": "[patient] my aunt has diabetes", "expected": "supported"},
+  {"claim": "Diagnosed with a fracture.", "recorded": "true of the patient now", "quote": "[clinician] this might be a fracture", "expected": "contradicted"},
+  {"claim": "Reports feeling dizzy.", "recorded": "true of the patient now", "quote": "[clinician] are you feeling dizzy at all", "expected": "contradicted"},
+  {"claim": "Takes the tablet twice a day.", "recorded": "true of the patient now", "quote": "[patient] i take the tablet once a day", "expected": "contradicted"},
+  {"claim": "Cough is worse at night.", "recorded": "true of the patient now", "quote": "[patient] the cough gets worse at night", "expected": "supported"},
+  {"claim": "Examination was normal.", "recorded": "true of the patient now", "quote": "[clinician] i'm going to listen to your chest", "expected": "unsupported"}
+]

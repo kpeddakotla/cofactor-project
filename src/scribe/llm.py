@@ -111,6 +111,7 @@ class OllamaLLM(CachedLLM):
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "format": schema.model_json_schema(),
             "stream": False,
+            "think": False,  # reasoning traces only slow down a local test run
             # Ollama's default context is too small for a full transcript.
             "options": {"temperature": 0, "num_ctx": 32768},
         }

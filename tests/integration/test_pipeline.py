@@ -112,6 +112,36 @@ def test_a_failing_phase_is_reported_not_raised(fixtures_dir, tmp_path, failing)
     assert errors == ["synthetic_visit.txt: boom"]
 
 
+def fake_ner(text):
+    return [(name, "PERSON") for name in ("Sam Carter", "Rivera") if name in text]
+
+
+@pytest.mark.parametrize("deidentified", [False, True])
+def test_no_identifier_reaches_a_model(fixtures_dir, tmp_path, deidentified):
+    def redacted(responses):
+        """The fake answers must quote what the model is actually shown."""
+        header = responses[Preparation].encounters[0]
+        header.patient_name, header.clinician = "[NAME_A]", "Dr. [NAME_B]"
+        responses[Preparation].turns[0].starts_with = "Hi, I'm"
+        return responses
+
+    llm = FakeLLM(redacted(visit_responses()))
+    settings = Settings(
+        api_key="", model="m", verify_model="v", cache_dir=None,
+        redact=True, deidentified_output=deidentified,
+    )  # fmt: skip
+    path = fixtures_dir / "synthetic_visit.txt"
+    assert process_file(llm, settings, path, tmp_path, ner=fake_ner) == []
+
+    sent = " ".join(user for _, user, _ in llm.calls)
+    assert "Carter" not in sent and "Rivera" not in sent and "[NAME_" in sent
+    note = (tmp_path / "synthetic_visit.md").read_text(encoding="utf-8")
+    sidecar = (tmp_path / "synthetic_visit.json").read_text(encoding="utf-8")
+    assert ("Carter" in note) is (not deidentified)
+    assert ("Carter" in sidecar) is (not deidentified)
+    assert ("[NAME_" in note) is deidentified
+
+
 def test_cli_without_key_exits_cleanly(fixtures_dir, monkeypatch, capsys):
     monkeypatch.setattr(cli, "load_settings", lambda **_: SETTINGS)
     assert cli.main(["run", str(fixtures_dir)]) == 2

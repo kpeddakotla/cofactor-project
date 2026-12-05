@@ -10,6 +10,7 @@
 python -m venv .venv
 .venv\Scripts\activate          # Windows; macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
+python -m spacy download en_core_web_lg   # local model for PHI redaction, about 400 MB
 copy .env.example .env          # macOS/Linux: cp .env.example .env
 ```
 **2. Add your key.** Open `.env` and replace `your-api-key-here` with your Anthropic API key. Until you do, the pipeline exits with a clear "ANTHROPIC_API_KEY is not set" message and no calls are made.
@@ -37,6 +38,8 @@ python -m scribe run data/raw/transcripts
 | `--out <dir>` | where notes are written (default `outputs/`) |
 | `--no-validate` | skip phase 4; 3 calls per file instead of 4, and each note says validation was skipped |
 | `--provider ollama` | use a local model instead of Claude; no key needed (see below) |
+| `--no-redact` | send identifiers to the model; only for data without PHI or covered by an agreement |
+| `--deidentified-output` | keep `[NAME_A]`-style placeholders in the written notes |
 | `--no-cache` | ignore cached responses and call the API again (use after editing a prompt only if you want fresh output for unchanged input; edited prompts already miss the cache) |
 
 Responses are cached in `.cache/llm/`, so rerunning the same input costs nothing and gives the same notes. Models can be changed in `.env` with `SCRIBE_MODEL` (default `claude-opus-5-5`) and `SCRIBE_VERIFY_MODEL` (default `claude-haiku-5-5`). The installed `scribe` command is the same as `python -m scribe`.
@@ -52,12 +55,24 @@ Notes go to `outputs-local/` (not committed), so they never mix with the real on
 
 **What to look at in a note:** the header, narrative S/O/A, code-printed medications, allergies, vitals and Plan, and the numbered "Items to Verify Before Signing". The JSON's `rejections` list explains anything that was left out.
 
+## Privacy
+Identifiers are replaced with placeholders **before** any text reaches the Claude API, and restored locally in the finished note. This reduces exposure; it is **not** full de-identification and does not by itself make the system HIPAA compliant. See [docs/compliance.md](docs/compliance.md) for coverage and known gaps.
+
+## Evaluation scripts
+```
+python scripts/evaluate.py recall outputs              # must-capture statements found in the notes
+python scripts/evaluate.py validator                   # does the validation model reject known-wrong claims?
+python scripts/evaluate.py validator --provider ollama # the same on a local model
+```
+Must-capture lists and validator cases are in `data/gold/`. The lists cover encounters 3 and 4 and were written by hand; they are small.
+
 ## Pipeline at a glance
 Four LLM phases per transcript file (three with `--no-validate`), with code checking each one's output.
 
 | Step | Who | What | Code |
 |---|---|---|---|
 | Normalize | code | number utterances, keep the original text unchanged | `normalize.py` |
+| Redact PHI | local code + NER | identifiers become placeholders before any model call | `redact.py` |
 | **1. Prepare** | LLM | where each speaker turn starts (a line can hold several), encounter split and header fields, suspected mis-transcriptions (labels only, no rewriting) | `stages.py` |
 | Check labels | code | apply turns (text unchanged), validate the split, drop flags whose word is not in the line | `stages.py` |
 | **2. Extract** | LLM | facts with exact quotes, per encounter | `stages.py` |
@@ -76,6 +91,7 @@ Four LLM phases per transcript file (three with `--no-validate`), with code chec
 - [ADR 0006: Prepare, extract, write, validate](docs/decisions/0006-four-phase-pipeline.md)
 - [ADR 0007: Generic grounding: structural checks in code, meaning checks by the validator](docs/decisions/0007-generic-grounding.md)
 - [ADR 0008: Speaker turns within a line](docs/decisions/0008-speaker-turns.md)
+- [ADR 0009: Reversible PHI redaction](docs/decisions/0009-phi-redaction.md)
 
 ## What's better done without an LLM
 - **Normalization and checking the prepare labels:** deterministic, and a bad split must never silently lose text.
@@ -98,7 +114,7 @@ The prepare prompt returns labels only and never rewritten text. The write promp
 - Speech-to-text errors affect safety-critical words ("sofa" for sulfa, "penicellin").
 
 ## Evaluation
-Per-note metrics (tokens, time, facts dropped, sentences removed) are in each JSON file. The critical-fact recall and rubric evaluation is not built yet.
+Per-note metrics (tokens, time, facts dropped, sentences removed) are in each JSON file. Recall and validator checks are in `scripts/evaluate.py`; no results from a real model exist yet, and a rubric score is not built.
 
 ## Tests
 ```
@@ -121,6 +137,8 @@ GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs lint and the offline te
 - Allergy-versus-treatment conflicts depend on the extract phase noticing them; a terminology service such as RxNorm would make drug-class checks deterministic.
 - ICD-10 codes are model suggestions and are not validated against a code set.
 - Speaker turns in unlabelled transcripts are inferred by the model; unmarked text is flagged as unclear, but a wrongly placed boundary may not be noticed. Audio-based speaker separation would be better.
+- PHI redaction misses some identifiers (mis-transcribed names in particular) and sometimes hides drug names.
+- The omission check is another model judgement; it can miss things too.
 - The Ollama backend is for development only; its notes are not representative of Claude's.
 - The validator runs on Haiku for cost; it is a weaker reader than the main model.
 - The pipeline has not yet been run against the live API, so prompts are untuned.

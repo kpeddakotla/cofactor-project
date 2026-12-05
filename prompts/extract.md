@@ -19,7 +19,8 @@ Fields:
   (suspected or under consideration), historical, or family (about a relative).
 - category:
   - medication, allergy, vital, test_result, plan: software prints their text in the note exactly as
-    you write it, so make each a short standalone clinical phrase. Each plan fact is one action,
+    you write it, so make each a short standalone clinical phrase. The note already prints the
+    heading, so do not repeat it: "Morphine (throat swelling)", not "Morphine allergy: ...". Each plan fact is one action,
     with owner and timing only if stated. Record "no known drug allergies" as an allergy fact with
     assertion absent. Record a vital or test result only when a value or result is stated.
   - family_history for relatives' conditions (assertion family), social_history for lifestyle,
