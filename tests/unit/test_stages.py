@@ -239,3 +239,9 @@ def test_validate_can_be_switched_off():
     settings = Settings(api_key="", model="m", verify_model="v", cache_dir=None, validate=False)
     [(facts, kept, removed, doubts)] = stages.validate(llm, settings, [_grounded("a")])
     assert len(facts) == len(kept) == 1 and removed == doubts == [] and llm.calls == []
+
+
+def test_unassigned_lines_are_reported_as_ranges():
+    lines = normalize("\n".join(f"A: line {i}." for i in range(1, 8)))
+    [problem] = stages.split_problems([encounter(1, 2), encounter(6, 6)], lines)
+    assert "U3-U5, U7" in problem

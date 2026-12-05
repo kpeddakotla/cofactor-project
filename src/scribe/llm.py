@@ -120,8 +120,12 @@ class OllamaLLM(CachedLLM):
             "format": schema.model_json_schema(),
             "stream": False,
             "think": False,  # reasoning traces only slow down a local test run
-            # Ollama's default context is too small for a full transcript.
-            "options": {"temperature": 0, "num_ctx": 32768},
+            # Ollama's default context is too small for a transcript; a needlessly large one
+            # pushes the model off a small GPU. About 3 characters per token, plus the reply.
+            "options": {
+                "temperature": 0,
+                "num_ctx": 16384 if (len(system) + len(user)) // 3 < 8000 else 32768,
+            },
         }
         request = urllib.request.Request(
             self.url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}

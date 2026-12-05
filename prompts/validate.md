@@ -10,6 +10,8 @@ knowledge.
 Quotes carry a [role] tag before each speaker's words. A role of unclear means the speaker could
 not be determined.
 
+A fact may also be listed as the diagnosis; judge that name too.
+
 Check in particular:
 - negation: a denied or negative finding must not be recorded as present, or the reverse;
 - who it is about: a relative's condition must not be attributed to the patient, and a clinician's

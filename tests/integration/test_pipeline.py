@@ -32,7 +32,7 @@ def test_note_follows_the_example_layout(run):
         "**Date of Service:**",
         "**Exact start time and end time:**",
         "**Session Location:**",
-        "**Diagnosis:** (B34.9 - suggested, verify) Possible: Probable viral infection.",
+        "**Diagnosis:** (B34.9 - suggested, verify) Possible: Viral infection",
         "**Subjective:**",
         "**Objective:**",
         "**Assessment:**",
@@ -50,7 +50,7 @@ def test_invented_content_stays_out_of_the_note_body(run):
     _, note, sidecar = run
     body = note.split("**Items to Verify")[0]
     assert "101" not in body and "right ear" not in body and "Reports fever" not in body
-    assert "No physical examination or vital signs" in body
+    assert "Vital signs: 1 item(s) could not be verified" in body
     assert {r["stage"] for r in sidecar["rejections"]} == {"facts", "prose", "verify"}
 
 

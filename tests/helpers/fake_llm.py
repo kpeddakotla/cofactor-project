@@ -134,6 +134,7 @@ def visit_responses() -> dict:
             assertion="possible",
             section="A",
             icd10="B34.9",
+            diagnosis="Viral infection",
             id="F5",
         ),
         fact(

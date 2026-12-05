@@ -94,6 +94,17 @@ def apply_preparation(
     return labelled, flags, split_problems(prep.encounters, utterances)
 
 
+def _ranges(ids: list[int]) -> str:
+    """[1, 2, 3, 7] -> "U1-U3, U7"."""
+    runs: list[list[int]] = []
+    for i in ids:
+        if runs and i == runs[-1][1] + 1:
+            runs[-1][1] = i
+        else:
+            runs.append([i, i])
+    return ", ".join(f"U{a}" if a == b else f"U{a}-U{b}" for a, b in runs)
+
+
 def split_problems(encounters: list[Encounter], utterances: list[Utterance]) -> list[str]:
     """Encounters must be in order and cover every utterance exactly once."""
     expected = utterances[0].id
@@ -105,10 +116,10 @@ def split_problems(encounters: list[Encounter], utterances: list[Utterance]) -> 
         if expected == utterances[-1].id + 1:
             return []
     covered = {i for e in encounters for i in range(e.start, e.end + 1)}
-    missing = [f"U{u.id}" for u in utterances if u.id not in covered]
+    missing = _ranges([u.id for u in utterances if u.id not in covered])
     message = "Encounter boundaries could not be validated; check for mixed or missing visits."
     if missing:
-        message += f" Not assigned to any encounter: {', '.join(missing)}."
+        message += f" Not assigned to any encounter: {missing}."
     return [message]
 
 
@@ -205,6 +216,7 @@ def validate(
                 f"Item {len(items)} (fact)\nClaim: {f.text}\n"
                 f"Recorded as: {ASSERTION_MEANING[f.assertion]}\n"
                 f'Source quote: "{f.tagged_quote or f.quote}"{_asr_note([f])}'
+                + (f"\nAlso listed as the diagnosis: {f.diagnosis}" if f.diagnosis else "")
             )
         for sentence in sentences:
             cited = [by_id[i] for i in sentence.fact_ids]

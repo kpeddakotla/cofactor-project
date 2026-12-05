@@ -1,21 +1,25 @@
 """Two light evaluations.
 
 recall:    which must-capture statements (data/gold/<name>.json) appear in a note's facts.
+extract:   run only the extraction phase with a real model and score grounding and recall.
 validator: how many known-wrong claims the validation model rejects (calls a model).
 
     python scripts/evaluate.py recall outputs
+    python scripts/evaluate.py extract encounter_3 --provider ollama
     python scripts/evaluate.py validator --provider ollama
 """
 
 import argparse
 import json
+import time
 from pathlib import Path
 
 from scribe.config import load_settings
-from scribe.grounding import words
+from scribe.grounding import ground_facts, words
 from scribe.llm import make_llm
-from scribe.schemas import Verdicts
-from scribe.stages import _prompt
+from scribe.normalize import normalize
+from scribe.schemas import Encounter, Turn, Verdicts
+from scribe.stages import _prompt, extract
 
 GOLD = Path(__file__).resolve().parents[1] / "data" / "gold"
 OVERLAP = 0.6  # share of a gold statement's words that one fact quote must contain
@@ -41,6 +45,42 @@ def recall(folder: Path) -> None:
         print(f"{gold_file.stem}: captured {len(gold) - len(missed)}/{len(gold)}")
         for item in missed:
             print(f"  missed: {item}")
+
+
+def extraction(name: str, provider: str | None, out: Path) -> None:
+    """One single-encounter transcript, extraction only. Speaker turns come from the labels
+    where the transcript has them (the patient may be mislabelled); otherwise unclear."""
+    settings = load_settings(provider=provider)
+    root = GOLD.parents[1]
+    utterances = normalize(
+        (root / "data" / "raw" / "transcripts" / f"{name}.txt").read_text("utf-8")
+    )
+    for u in utterances:
+        if u.speaker:
+            u.turns = [Turn(start=0, role="clinician" if u.speaker.startswith("Dr") else "patient")]
+    encounter = Encounter(
+        start=1, end=len(utterances), encounter_type="clinical_visit", label=name,
+        patient_name="", patient_dob="", date_of_service="", location="", clinician="",
+    )  # fmt: skip
+    started = time.perf_counter()
+    [(raw, contradictions)] = extract(make_llm(settings), settings, [utterances], [encounter], [])
+    facts, rejected = ground_facts(raw, utterances)
+    gold = json.loads((GOLD / f"{name}.json").read_text(encoding="utf-8"))
+    missed = [g["item"] for g in gold if not captured(g["quote"], [f.quote for f in facts])]
+    report = {
+        "model": settings.model,
+        "minutes": round((time.perf_counter() - started) / 60, 1),
+        "facts_returned": len(raw),
+        "facts_grounded": len(facts),
+        "recall": f"{len(gold) - len(missed)}/{len(gold)}",
+        "missed": missed,
+        "rejected": [f"{r.item} -> {r.reason}" for r in rejected],
+        "contradictions": contradictions,
+        "facts": [f.model_dump() for f in facts],
+    }
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"extract_{name}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps({k: v for k, v in report.items() if k != "facts"}, indent=2))
 
 
 def validator(provider: str | None) -> None:
@@ -72,8 +112,17 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("recall").add_argument("folder", type=Path)
     commands.add_parser("validator").add_argument("--provider", choices=["anthropic", "ollama"])
+    one = commands.add_parser("extract")
+    one.add_argument("name", help="e.g. encounter_3 (needs data/gold/<name>.json)")
+    one.add_argument("--provider", choices=["anthropic", "ollama"])
+    one.add_argument("--out", type=Path, default=Path("outputs-local/eval"))
     args = parser.parse_args()
-    recall(args.folder) if args.command == "recall" else validator(args.provider)
+    if args.command == "recall":
+        recall(args.folder)
+    elif args.command == "extract":
+        extraction(args.name, args.provider, args.out)
+    else:
+        validator(args.provider)
 
 
 if __name__ == "__main__":

@@ -6,6 +6,8 @@ Write like a clinician: concise third-person prose, using the patient's own word
 marks where they add meaning. Return sentences under each encounter_index. Fact ids restart in every encounter; a sentence may only
 cite facts from its own encounter.
 
+Start with the reason for the visit. Use every fact you are given at least once.
+
 Rules (software checks each sentence and removes any that break them):
 - Every sentence lists the ids of the facts it relies on, and says nothing those facts do not.
   Do not add any number, side, drug, finding or interpretation.

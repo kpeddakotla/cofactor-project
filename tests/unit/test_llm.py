@@ -81,8 +81,10 @@ def test_ollama_returns_schema_output_and_counts_tokens(tmp_path):
 
     assert llm.parse("system", "user", Verdicts, "qwen3:8b", "low") == Verdicts(verdicts=[])
     assert sent[0]["format"] == Verdicts.model_json_schema()
-    assert sent[0]["options"]["num_ctx"] >= 32768
-    assert (llm.usage["input_tokens"], llm.usage["output_tokens"]) == (7, 3)
+    assert sent[0]["options"]["num_ctx"] == 16384
+    llm.parse("system", "x" * 60000, Verdicts, "qwen3:8b", "low")
+    assert sent[1]["options"]["num_ctx"] == 32768
+    assert (llm.usage["input_tokens"], llm.usage["output_tokens"]) == (14, 6)  # two calls
 
 
 @pytest.mark.parametrize(

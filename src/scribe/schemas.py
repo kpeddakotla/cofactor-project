@@ -87,6 +87,7 @@ class ExtractedFact(BaseModel):
     asr_heard: str  # suspected mis-transcription as it appears in the quote, else ""
     asr_suggested: str  # proposed correction, else ""
     icd10: str  # only for impression facts, else ""
+    diagnosis: str = ""  # short name of an abnormal or suspected condition, else ""
 
 
 class Fact(ExtractedFact):

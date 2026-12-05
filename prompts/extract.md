@@ -34,7 +34,10 @@ Fields:
 - asr_heard / asr_suggested: when a word in the quote looks mis-transcribed (see the hints under
   each encounter), put the word exactly as heard in asr_heard and your correction in asr_suggested;
   text may then use the correction. Else both "".
-- icd10: a suggested ICD-10-CM code for impression facts only, else "".
+- diagnosis: for an impression that names an abnormal or suspected condition, the condition name
+  only, in a few words and without words such as "possible" (certainty goes in assertion). "" for
+  normal or reassuring conclusions and for all other facts.
+- icd10: a suggested ICD-10-CM code when diagnosis is filled in, else "".
 
 contradictions: statements in the encounter that conflict with each other, and any planned
 treatment that conflicts with something the patient reported (for example a drug they said they
