@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from scribe.config import PLACEHOLDER_KEY, Settings
+from scribe.config import PLACEHOLDER_KEY, Settings, load_settings
 from scribe.llm import AnthropicLLM, LLMError, OllamaLLM, make_llm
 from scribe.schemas import Verdicts
 
@@ -90,6 +90,7 @@ def test_ollama_returns_schema_output_and_counts_tokens(tmp_path):
     [
         (urllib.error.URLError("refused"), "not reachable"),
         (urllib.error.HTTPError("u", 404, "missing", {}, io.BytesIO()), "ollama pull qwen3:8b"),
+        (urllib.error.HTTPError("u", 401, "no", {}, io.BytesIO()), "ollama signin"),
         ({"message": {"content": "not json"}}, "does not match the schema"),
         ({"message": {"content": "{}"}, "done_reason": "length"}, "cut off"),
     ],
@@ -104,3 +105,22 @@ def test_ollama_failures_are_clear_errors(tmp_path, outcome, message):
 def test_make_llm_picks_ollama_without_a_key(tmp_path):
     settings = Settings(api_key="", model="m", verify_model="v", cache_dir=None, provider="ollama")
     assert isinstance(make_llm(settings), OllamaLLM)
+
+
+@pytest.mark.parametrize(
+    ("provider", "model", "redacted"),
+    [
+        ("ollama", "qwen3:4b", False),  # stays on this machine
+        ("ollama", "kimi-k3.1-pro:cloud", True),
+        ("ollama", "gpt-oss:120b-cloud", True),
+        ("anthropic", "claude-opus-5-5", True),
+    ],
+)
+def test_redaction_is_on_whenever_text_leaves_the_machine(monkeypatch, provider, model, redacted):
+    monkeypatch.setenv("SCRIBE_MODEL", model)
+    monkeypatch.delenv("SCRIBE_VERIFY_MODEL", raising=False)
+    monkeypatch.delenv("SCRIBE_REDACT", raising=False)
+    settings = load_settings(provider=provider)
+    assert settings.redact is redacted
+    if provider == "ollama":
+        assert settings.verify_model == model

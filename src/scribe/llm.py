@@ -122,7 +122,11 @@ class OllamaLLM(CachedLLM):
             with self.opener(request, timeout=self.timeout) as response:
                 data = json.loads(response.read())
         except urllib.error.HTTPError as error:
-            hint = f" Run: ollama pull {model}" if error.code == 404 else ""
+            hint = {
+                401: " Cloud models need an Ollama account. Run: ollama signin",
+                403: " Your Ollama account may not have access to this model.",
+                404: f" Run: ollama pull {model}",
+            }.get(error.code, "")
             raise LLMError(f"Ollama returned HTTP {error.code}.{hint}") from error
         except urllib.error.URLError as error:
             raise LLMError(

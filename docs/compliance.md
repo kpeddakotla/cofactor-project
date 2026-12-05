@@ -9,7 +9,7 @@
 | Redaction fails closed if its local model is missing | `redact.py`, `cli.py` |
 | Response cache holds redacted text only (when redaction is on) | `llm.py` |
 | Optional fully redacted notes (`--deidentified-output`) | `pipeline.py` |
-| Fully local processing option | `--provider ollama` |
+| Fully local processing option | `--provider ollama` with a local model. Ollama `:cloud` models are remote, and redaction is on for them |
 | Sensitive content (substance use, sexual and mental health) flagged for portal restriction | `review.py` |
 | Notes are drafts: separate review page and signature line | `render.py` |
 

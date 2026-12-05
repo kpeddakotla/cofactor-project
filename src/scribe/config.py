@@ -32,6 +32,11 @@ class Settings:
         return bool(self.api_key) and self.api_key != PLACEHOLDER_KEY
 
 
+def is_cloud_model(name: str) -> bool:
+    """Ollama "…:cloud" / "…-cloud" models run on remote servers despite the local API."""
+    return name.endswith((":cloud", "-cloud"))
+
+
 def load_settings(
     use_cache: bool = True,
     validate: bool = True,
@@ -44,15 +49,20 @@ def load_settings(
     if provider not in DEFAULT_MODELS:
         raise ValueError(f"unknown provider {provider!r}; use one of {sorted(DEFAULT_MODELS)}")
     model, verify_model = DEFAULT_MODELS[provider]
+    model = os.getenv("SCRIBE_MODEL") or model
+    # An Ollama user picking one model expects it to validate too.
+    fallback = model if provider == "ollama" else verify_model
+    verify_model = os.getenv("SCRIBE_VERIFY_MODEL") or fallback
     if redact is None:
         # On whenever text leaves this machine, unless explicitly switched off.
-        default = "1" if provider == "anthropic" else "0"
+        remote = provider == "anthropic" or any(map(is_cloud_model, (model, verify_model)))
+        default = "1" if remote else "0"
         redact = (os.getenv("SCRIBE_REDACT") or default) != "0"
     cache_dir = Path(os.getenv("SCRIBE_CACHE_DIR") or ROOT / ".cache" / "llm")
     return Settings(
         api_key=os.getenv("ANTHROPIC_API_KEY", ""),
-        model=os.getenv("SCRIBE_MODEL") or model,
-        verify_model=os.getenv("SCRIBE_VERIFY_MODEL") or verify_model,
+        model=model,
+        verify_model=verify_model,
         cache_dir=cache_dir if use_cache else None,
         validate=validate,
         provider=provider,

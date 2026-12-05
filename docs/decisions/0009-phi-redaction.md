@@ -19,7 +19,7 @@ Transcripts contain protected health information (PHI). The pipeline sends text 
 - Prompts, model responses and the on-disk cache contain placeholders only. The mapping is held in memory and never written.
 - The note is restored locally. `--deidentified-output` keeps the placeholders instead.
 - **Fails closed:** if the NER model is missing, nothing is sent.
-- On by default for the Anthropic provider, off for Ollama (text stays on the machine).
+- On by default whenever text leaves the machine: the Anthropic provider and Ollama `:cloud` models. Off for local Ollama models.
 
 ## Consequences
 - **Good:** much less PHI leaves the machine, and grounding works unchanged because it runs on the same redacted text.
