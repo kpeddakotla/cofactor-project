@@ -15,7 +15,7 @@ We also want to surface review flags, action items and sensitive-content tags, w
 ## Decision
 - **Header and sections:** a fixed code template reproduces the example's header fields and its Subjective / Objective / Assessment / Plan order. "Client" and "Therapist" become "Patient" and "Clinician".
 - **Plan:** the action items *are* the numbered Plan.
-- **Review flags:** an **"Items to Verify Before Signing"** numbered list sits just above the signature line.
+- **Review flags:** an **"Items to Verify Before Signing"** numbered list on its own page (`<name>_review.md`), so it does not interfere with the SOAP note. The note ends with a one-line pointer under the signature so the page is not overlooked; inline `[verify]` and `[unverified]` marks stay next to the content they qualify. (Originally the list sat inside the note.)
 - **Diagnosis:** the Diagnosis line carries a suggested ICD-10 code, always labelled "suggested, verify".
 - **Citations:** these stay out of the prose and live in a JSON file alongside each note.
 

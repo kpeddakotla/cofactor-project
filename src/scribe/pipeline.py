@@ -11,7 +11,7 @@ from scribe.grounding import ground_facts, ground_sentences
 from scribe.llm import LLM
 from scribe.normalize import normalize
 from scribe.redact import Ner, Redactor, load_ner
-from scribe.render import build_header, render
+from scribe.render import build_header, render, render_review
 from scribe.review import build_verify_items
 from scribe.schemas import Note, Utterance
 
@@ -109,13 +109,15 @@ def build_notes(
 def process_file(
     llm: LLM, settings: Settings, path: Path, out_dir: Path, ner: Ner | None = None
 ) -> list[str]:
-    """Write one note per encounter. Returns error messages so one file cannot stop the batch."""
+    """Write a note, review page and JSON per encounter. Errors are returned, not raised."""
     try:
         notes = build_notes(llm, settings, path.name, path.read_text(encoding="utf-8"), ner)
         out_dir.mkdir(parents=True, exist_ok=True)
         for number, note in enumerate(notes, start=1):
             name = path.stem if len(notes) == 1 else f"{path.stem}_part{number}"
-            (out_dir / f"{name}.md").write_text(render(note), encoding="utf-8")
+            review = f"{name}_review.md"
+            (out_dir / f"{name}.md").write_text(render(note, review), encoding="utf-8")
+            (out_dir / review).write_text(render_review(note, f"{name}.md"), encoding="utf-8")
             (out_dir / f"{name}.json").write_text(note.model_dump_json(indent=2), encoding="utf-8")
     except Exception as error:
         return [f"{path.name}: {error}"]

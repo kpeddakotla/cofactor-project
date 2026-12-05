@@ -24,7 +24,7 @@ pytest
 ```
 python -m scribe run data/raw/transcripts/encounter_3.txt
 ```
-This writes `outputs/encounter_3.md` (the note) and `outputs/encounter_3.json` (every fact, quote, rejection and metric behind it). The console ends with the call count, tokens and time.
+This writes `outputs/encounter_3.md` (the SOAP note), `outputs/encounter_3_review.md` (items to verify before signing) and `outputs/encounter_3.json` (every fact, quote, rejection and metric behind it). The console ends with the call count, tokens and time.
 
 **5. Run everything:**
 ```
@@ -53,7 +53,7 @@ python -m scribe run data/raw/transcripts/encounter_3.txt --provider ollama
 ```
 Notes go to `outputs-local/` (not committed), so they never mix with the real ones. To make Ollama the default, put `SCRIBE_PROVIDER=ollama` in `.env`; `SCRIBE_MODEL` picks another local model (a smaller one such as `qwen3:4b` is faster on a small GPU). Expect minutes per call on a laptop, and more facts rejected by the grounding checks.
 
-**What to look at in a note:** the header, narrative S/O/A, code-printed medications, allergies, vitals and Plan, and the numbered "Items to Verify Before Signing". The JSON's `rejections` list explains anything that was left out.
+**What to look at in a note:** the header, narrative S/O/A, code-printed medications, allergies, vitals and Plan, and, on the separate `_review.md` page, the numbered "Items to Verify Before Signing". The JSON's `rejections` list explains anything that was left out.
 
 ## Privacy
 Identifiers are replaced with placeholders **before** any text reaches the Claude API, and restored locally in the finished note. This reduces exposure; it is **not** full de-identification and does not by itself make the system HIPAA compliant. See [docs/compliance.md](docs/compliance.md) for coverage and known gaps.

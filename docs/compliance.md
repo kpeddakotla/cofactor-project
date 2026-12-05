@@ -11,7 +11,7 @@
 | Optional fully redacted notes (`--deidentified-output`) | `pipeline.py` |
 | Fully local processing option | `--provider ollama` |
 | Sensitive content (substance use, sexual and mental health) flagged for portal restriction | `review.py` |
-| Notes are drafts: review list and signature line | `render.py` |
+| Notes are drafts: separate review page and signature line | `render.py` |
 
 ## Coverage of HIPAA Safe Harbor identifiers (45 CFR 164.514(b)(2))
 | Identifier | Handling |
